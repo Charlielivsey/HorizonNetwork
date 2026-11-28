@@ -111,7 +111,7 @@ struct AccessSetup: View {
     @EnvironmentObject var model: VPNModel
     var body: some View {
         HStack(spacing: 26) {
-            AccessRouteArtwork(connected: false).frame(maxWidth: .infinity).frame(height: 340)
+            SATShield(connected: false, working: model.busy).frame(maxWidth: .infinity).frame(height: 340)
             VStack(alignment: .leading, spacing: 22) {
                 Text("Make yourself\nat home.").font(Theme.font(26, .bold)).tracking(-0.7)
                 Text("Two quick steps to get your Mac connected.").font(Theme.font(12)).foregroundStyle(Theme.muted)
