@@ -7,11 +7,12 @@
 // browser-app/src/…): sign-in goes through HN Group Auth in the default browser, the device key is made on
 // this PC and kept in an Administrators-only WireGuard configuration, and only an encrypted VPN sign-in token
 // is stored here. Every connection asks for the HN account's six-digit PIN first, checked by the server.
-const{app,BrowserWindow,Tray,Menu,ipcMain,shell,safeStorage,nativeImage,nativeTheme,Notification}=require('electron');
+const{app,BrowserWindow,Tray,Menu,ipcMain,shell,safeStorage,nativeImage,nativeTheme,Notification,clipboard}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{spawn,execFile}=require('node:child_process');
 const{VPN,controllerFor,FakeController,ORIGIN:VPN_ORIGIN,SERVER}=require('./vpn.cjs');
 const{Vault}=require('./vault.cjs');
 const{Updates}=require('./updates.cjs');
+const{TrafficMonitor}=require('./traffic.cjs');
 const{Terminals}=require('./terminal.cjs'),{LinuxTerminals,launchTerminal,terminalOrder,which}=require('./linux-ssh.cjs');
 const appimage=require('./appimage.cjs');
 const{Device,testFetcher}=require('./device.cjs'),{createDeviceGate}=require('./device-gate.cjs');
@@ -35,6 +36,7 @@ const savePrefs=()=>{fs.mkdirSync(DATA,{recursive:true});fs.writeFileSync(path.j
 
 let win=null,tray=null,device,deviceGate,vpn,updates,terminals,quitting=false,connectedAt=null,toolsBusy=false,stateTimer=null,avatar={tag:null,data:null};
 const testLog=[],dialogs=new Map();
+const traffic=new TrafficMonitor({changed,...(TESTING?{read:async()=>{throw Error("No interface in fixture");}}:{})});
 
 if(!app.requestSingleInstanceLock())app.quit();
 else{
@@ -47,7 +49,8 @@ function show(){if(!win||win.isDestroyed())return;if(win.isMinimized())win.resto
 function send(channel,value){if(win&&!win.isDestroyed())win.webContents.send(channel,value);}
 function changed(){if(stateTimer)return;stateTimer=setTimeout(()=>{stateTimer=null;const s=snapshot();send('sn:state',s);updateTray(s);},16);}
 function snapshot(){const v=vpn.snapshot();if(v.connected&&!connectedAt)connectedAt=Date.now();if(!v.connected)connectedAt=null;
- return{vpn:v,connectedAt,prefs,update:updates.state,version:app.getVersion(),build,hostname:os.hostname(),toolsBusy,avatarTag:vpn.user?.avatar||null,server:SERVER,ssh:terminals.snapshot(),platform:PLATFORM,terminal:terminalName};}
+ if(!v.connected)traffic.reset();
+ return{vpn:v,traffic:traffic.snapshot(),connectedAt,prefs,update:updates.state,version:app.getVersion(),build,hostname:os.hostname(),toolsBusy,avatarTag:vpn.user?.avatar||null,server:SERVER,ssh:terminals.snapshot(),platform:PLATFORM,terminal:terminalName};}
 // Linux: the terminal SSH opens in, for the SSH page ("Opens in Konsole").
 const TERMINAL_NAMES={konsole:'Konsole',ptyxis:'Ptyxis',kgx:'Console','gnome-terminal':'GNOME Terminal','xfce4-terminal':'Xfce Terminal','mate-terminal':'MATE Terminal',tilix:'Tilix',alacritty:'Alacritty',kitty:'kitty',foot:'foot',wezterm:'WezTerm','xdg-terminal-exec':'your terminal','x-terminal-emulator':'your terminal',xterm:'XTerm'};
 const terminalName=LINUX?(TESTING?'Konsole':TERMINAL_NAMES[terminalOrder().find(n=>which(n))]||null):null;
@@ -56,7 +59,7 @@ function applyLoginItem(on){if(TESTING)return;if(LINUX){if(on&&!process.env.APPI
 // Takes the person to a page, and optionally straight to the PIN for connecting.
 function go(page,extra={}){show();send('sn:go',{page,...extra});}
 
-const colors=()=>nativeTheme.shouldUseDarkColors?{color:'#0E1020',symbolColor:'#ECEBF4'}:{color:'#F6F4FA',symbolColor:'#1B1A21'};
+const colors=()=>({color:'#252629',symbolColor:'#FFFFFF'});
 async function start(){
  app.setAppUserModelId('uk.org.hngroup.securenetwork');
  // Linux: an AppImage opened from Downloads adds itself to the app menu (src/appimage.cjs).
@@ -82,6 +85,7 @@ async function start(){
  // "Ask to connect when HN Secure Access Terminal opens": the window opens on the PIN (connecting always needs it).
  if(prefs.connectOnLaunch&&vpn.ready&&!vpn.connected&&vpn.token){const open=()=>go('connection',{connect:true});if(win.webContents.isLoading())win.webContents.once('did-finish-load',open);else open();}
  // The connection is checked every 10 seconds while the window is open (30 while it's in the tray).
+ setInterval(()=>{const v=vpn.snapshot();traffic.sample(v.connected&&!v.busy?connectedAt:null).catch(()=>{});},2000).unref();
  let ticks=0;setInterval(()=>{ticks++;if(win?.isVisible()||ticks%3===0)vpn.poll().catch(()=>{});},10000).unref();
  setInterval(()=>vpn.refresh().catch(()=>{}),300000).unref();
  // Revoked while open: disconnect, hide the app and show the "not authorised" window until it's approved again.
@@ -90,8 +94,8 @@ async function start(){
 }
 
 function createWindow(visible){
- win=new BrowserWindow({width:1080,height:760,minWidth:900,minHeight:640,show:false,title:'HN Secure Access Terminal',backgroundColor:nativeTheme.shouldUseDarkColors?'#0E1020':'#F6F4FA',autoHideMenuBar:true,
-  ...(process.platform!=='darwin'?{titleBarStyle:'hidden',titleBarOverlay:{...colors(),height:40}}:{}),icon:path.join(UI,'assets',LINUX?'app-icon.png':'tray.png'),
+ win=new BrowserWindow({width:1080,height:760,minWidth:900,minHeight:640,show:false,title:'HN Secure Access Terminal',backgroundColor:'#252629',autoHideMenuBar:true,
+  ...(process.platform!=='darwin'?{titleBarStyle:'hidden',titleBarOverlay:{...colors(),height:48}}:{}),icon:path.join(UI,'assets',LINUX?'app-icon.png':'tray.png'),
   webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false,backgroundThrottling:false}});
  win.removeMenu();
  const wc=win.webContents;
@@ -194,6 +198,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'set-up':await vpn.setUp();break;
  case'connect':await connect(data?.pin,{wait:false});break;
  case'disconnect':await vpn.disconnect();break;
+ case'copy-ssh':if(!vpn.connected)throw Error('Connect first.');clipboard.writeText('ssh '+terminals.snapshot().username+'@'+SERVER);break;
  case'refresh':await vpn.poll();break;
  case'remove':await vpn.remove();break;
  case'sign-out':if(vpn.ready)await vpn.remove().catch(()=>{});await vpn.signOut();avatar={tag:null,data:null};break;

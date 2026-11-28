@@ -1,6 +1,5 @@
-/* HN Secure Access Terminal for Windows: the HN Group design (Plus Jakarta Sans, HN palette and stripe, purple
-   actions, rounded cards), matching the Mac app. Light and dark follow Windows or Settings. Animations move
-   only transform and opacity, and reduce motion turns them off. */
+/* Shared SAT controls and forms. workspace.css supplies the current HN charcoal identity,
+   connection canvas, spring interactions and reduced-motion treatment. */
 @font-face{font-family:"Plus Jakarta Sans";src:url(assets/plus-jakarta-sans.woff2) format("woff2");font-weight:200 800;font-display:block}
 :root{
  --pink:#E97DE8;--purple:#5514B4;--yellow:#E3E65B;--teal:#3E9BA3;--plum:#7A1F6C;--raspberry:#C2306B;--green:#5FAE7B;--navy:#1C2135;

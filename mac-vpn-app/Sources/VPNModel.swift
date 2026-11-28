@@ -21,6 +21,9 @@ final class VPNModel: ObservableObject {
 
     @Published var stage: Stage = .signIn
     @Published var busy = false
+    @Published var connectionPhase: String?
+    @Published var traffic = SATTraffic()
+    private var trafficTask: Task<Void, Never>?
     @Published var error: String?
     @Published var user: User?
     @Published var deviceName: String?
@@ -325,11 +328,13 @@ final class VPNModel: ObservableObject {
     /// Only after the PIN has been checked (see submitPin).
     private func connect() async {
         guard !busy else { return }
-        error = nil; busy = true; defer { busy = false }
+        error = nil; busy = true; connectionPhase = "Connecting"
+        defer { busy = false; connectionPhase = nil }
         // Native UI checks must never execute a real helper or alter the CI host's network.
         if preview { connected = true; connectedSince = Date(); return }
         let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "up"])
         if result.status != 0 { error = "Couldn’t connect. " + lastLine(result.output) }
+        connectionPhase = "Checking connection"
         await checkStatus(force: true)
     }
 
@@ -341,11 +346,32 @@ final class VPNModel: ObservableObject {
 
     func disconnect() async {
         guard !busy else { return }
-        error = nil; busy = true; defer { busy = false }
+        error = nil; busy = true; connectionPhase = "Disconnecting"
+        defer { busy = false; connectionPhase = nil }
+        if preview { connected = false; connectedSince = nil; return }
         let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "down"])
         if result.status != 0 { error = "Couldn’t disconnect. " + lastLine(result.output) }
+        connectionPhase = "Checking disconnection"
         await checkStatus(force: true)
     }
+
+    func startTraffic() {
+        guard !preview, trafficTask == nil else { return }
+        trafficTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self = self else { return }
+                if self.connected && !self.busy {
+                    let session = self.connectedSince
+                    let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "transfer"])
+                    if !Task.isCancelled && self.connected && !self.busy && self.connectedSince == session {
+                        self.traffic.accept(result.status == 0 ? result.output : "", at: ProcessInfo.processInfo.systemUptime)
+                    }
+                } else { self.traffic = SATTraffic() }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+        }
+    }
+    func stopTraffic() { trafficTask?.cancel(); trafficTask = nil }
 
     private func lastLine(_ text: String) -> String {
         text.split(separator: "\n").last.map(String.init) ?? ""

@@ -83,3 +83,12 @@ Escape dismisses the native menu-bar popover even while a secure field has focus
 ### 3.1.4 Menu-bar SSH panel
 
 The server terminal panel now groups credentials in a compact form, identifies the server and VPN state, and uses a clearer Open Terminal action. Passwords remain single-use. Username Return moves focus to the password; password Return opens the existing SSH/PIN flow. Escape and automatic menu-bar PIN submission are retained. Disabled actions use one opacity treatment for readability.
+
+
+### 4.0 connection workspace
+
+The connection screen now centres a shield, connection state, fixed UK server pill and two actions, with live interface traffic and elapsed time when connected. Navigation opens from the hamburger. Welcome, SSH and the remaining native screens share the current charcoal/lavender interface and angular Group wordmark; the SAT terminal/lock product icon stays unchanged.
+
+Drag the shield and release it to exercise its native damped spring. Connect/disconnect stages follow the helper operation and subsequent status check; they do not insert pretend delays or report success before the interface is checked. Quick connect still opens the PIN prompt. Reduce Motion removes spring/arrival/ring motion. Copy SSH writes only the command, never credentials.
+
+Traffic uses the fixed helper's read-only `transfer` command, which emits aggregate receive/send counters without peer keys. Older installed helpers show unavailable traffic until updated through the existing helper-update action. Histories reset after missing/reset counters and are capped at 60 samples. UI previews never execute the helper. CI captures connecting/disconnecting states and checks counter behaviour, PIN requirements, navigation and native lifecycle. Native compilation and AppKit checks require a Mac; Linux source checks are not a substitute.

@@ -6,11 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HN Secure Access Terminal</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body data-view="loading">
 <!-- The window's own title bar: drag it to move the window; Windows and Linux draw their buttons on the right. -->
 <header class="titlebar">
  <img class="title-icon" src="assets/tray.png" alt="">
+ <button id="workspace-menu" aria-label="Open navigation" aria-expanded="false">☰</button>
  <span class="title-name">HN Secure Access Terminal</span>
  <span class="title-status" id="title-status" hidden><i class="dot"></i><span></span></span>
 </header>
@@ -67,7 +69,7 @@
 
  <!-- Signed in and set up -->
  <section class="view shell" id="view-app" hidden>
-  <nav class="side" aria-label="HN Secure Access Terminal">
+  <nav class="side" aria-label="HN Secure Access Terminal" inert>
    <img class="wordmark only-light" src="assets/hn-group-wordmark.svg" alt="HN Group"><img class="wordmark only-dark" src="assets/hn-group-wordmark-white.svg" alt="HN Group">
    <p class="menu-label">Menu</p>
    <button class="nav" data-page="connection"><svg data-icon="power"></svg>Connection</button>
@@ -86,22 +88,26 @@
     <div class="banner warn" id="banner-outdated" hidden><svg data-icon="refresh"></svg><div class="grow"><strong data-linux="Finish updating this computer’s VPN">Finish updating this PC’s VPN</strong><p data-linux="HN Group changed how the VPN works. Update this computer’s connection to keep using it.">HN Group changed how the VPN works. Update this PC’s connection to keep using it (Windows asks once).</p></div><button class="btn small" data-action="set-up">Update</button></div>
     <div class="banner warn" id="banner-shared" hidden><svg data-icon="user"></svg><div class="grow"><strong data-linux="This computer is set up for another HN account">This PC is set up for another HN account</strong><p>Set it up for your account to see its details here.</p></div><button class="btn small" data-action="set-up">Set up</button></div>
     <div class="hero" id="hero">
-     <button class="power" id="power" aria-label="Connect"><span class="halo"></span><span class="ring"></span><span class="core"><svg data-icon="power"></svg></span></button>
+     <button class="power" id="power" aria-label="Connect"><span class="halo"></span><span class="ring"></span><span class="core"><svg data-icon="shield"></svg></span></button>
      <div class="hero-text">
       <span class="pill"><i class="dot"></i><span id="hero-pill">Not protected</span></span>
       <h2 id="hero-title">You’re not connected</h2>
       <p id="hero-text">Connect to send this PC’s internet traffic through HN Group’s private VPN. You’ll be asked for your PIN.</p>
+      <div id="connection-progress" hidden role="status"><div class="connection-track"><i></i></div><p id="connection-step">Starting your secure connection</p></div>
+      <p class="location-pill"><svg data-icon="server"></svg>United Kingdom · HN Group</p>
       <p class="meta" id="hero-meta" hidden><svg data-icon="clock"></svg>Connected for <span id="elapsed">0:00</span></p>
-      <div class="row"><button class="btn glass" id="toggle">Connect</button><button class="btn glass" data-go="ssh"><svg data-icon="terminal"></svg>Open SSH</button></div>
+      <div class="row"><button class="btn primary" id="toggle">Connect</button><button class="btn glass" id="connection-secondary">Quick connect</button></div>
      </div>
     </div>
+    <div class="traffic-cards" id="traffic-cards" hidden><div class="traffic-card"><small>↓ Down</small><strong id="traffic-down">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-down"/></svg></div><div class="traffic-card"><small>↑ Up</small><strong id="traffic-up">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-up"/></svg></div><div class="traffic-card"><small>◷ Connected</small><strong id="session-time">0:00</strong><small>WireGuard</small></div></div>
+    <p class="connection-identity" id="connection-identity"></p>
     <div class="banner bad" id="banner-unreachable" hidden><svg data-icon="alert"></svg><div class="grow"><strong>The HN Group server isn’t answering</strong><p>The VPN is on, but no traffic is getting through. Your network may block UDP port 51820.</p></div></div>
-    <div class="tiles">
+    <details class="connection-details"><summary>Connection details</summary><div class="tiles">
      <div class="tile"><span class="icon"><svg data-icon="globe"></svg></span><div><small>Your traffic appears as</small><strong id="tile-ip">—</strong><span class="note" id="tile-ip-note">Connect to use the VPN address</span></div></div>
      <div class="tile"><span class="icon"><svg data-icon="pin"></svg></span><div><small>Location</small><strong id="tile-place">Your own connection</strong><span class="note" id="tile-place-note">Not through the VPN</span></div></div>
      <div class="tile"><span class="icon"><svg data-icon="server"></svg></span><div><small>HN Group server</small><strong id="tile-server">10.88.0.1</strong><span class="note" id="tile-server-note">Connect to reach it</span></div></div>
      <div class="tile"><span class="icon"><svg data-icon="laptop"></svg></span><div><small data-linux="This computer">This PC</small><strong id="tile-pc">—</strong><span class="note" id="tile-pc-note">Its key never leaves this PC</span></div></div>
-    </div>
+    </div></details>
    </section>
 
    <!-- SSH -->
@@ -151,7 +157,7 @@
     </div>
     <div class="card">
      <h2>Appearance</h2>
-     <div class="segmented" role="group" aria-label="Appearance"><button data-theme="system" data-linux="Match the system">Match Windows</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
+     <p class="muted">HN charcoal with lavender controls. Animations follow your system’s Reduce Motion setting.</p>
     </div>
     <div class="card">
      <h2 data-linux="This computer">This PC</h2>
@@ -192,5 +198,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="app.js"></script>
+<script src="motion.js"></script>
 </body>
 </html>

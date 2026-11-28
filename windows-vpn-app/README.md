@@ -105,3 +105,12 @@ against a real local SSH server with checks that no key is offered and the serve
 app, a wrong SSH password, profile, settings, a verified update, the tray's Connect, sign-out, and no
 plain Windows boxes) against stand-ins and saves light/dark screenshots in `screenshots/`. Real WireGuard
 control, the silent installer and the SSH window in Windows Terminal need checking on a real Windows PC.
+
+
+## 3.0 connection workspace
+
+Charcoal surfaces, lavender actions and the current angular Group wordmark frame a centred shield and explicit connection state. The hamburger opens navigation to SSH, Profile and Settings. Connection details expand below the main controls. Existing app IDs, local data paths, browser sign-in, device approval, PIN verification, password-only SSH and updater contracts remain in place.
+
+Dragging the shield drives a bounded, damped spring integrated with requestAnimationFrame; releasing it settles naturally. Dragging never activates the connect button. Keyboard activation remains available. Reduced Motion disables spring/arrival/ring animations, and hidden windows stop physics work. The closed drawer is inert to keyboard focus. Connecting/disconnecting screens follow actual controller state; no display timer invents successful completion.
+
+The main process reads only fixed interface statistics (Windows Get-NetAdapterStatistics, Linux NetworkManager interface + sysfs). The renderer gets bounded rate samples, never keys or raw OS access. Unavailable counters display a dash. Local desktop fixtures use isolated profiles, an in-memory tunnel and a loopback SSH server. They now also check drag settling, no connection after dragging, reduced motion, compact layouts, transition lockout, clipboard command and graph rendering. `test/traffic.test.cjs` covers rates, resets, bounded history and stale reads. Native Windows installer generation still requires its Windows SSH helper build.
