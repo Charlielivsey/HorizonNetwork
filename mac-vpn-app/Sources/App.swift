@@ -269,9 +269,11 @@ struct MainView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     if model.stage == .ready {
-                        AccessTopNavigation()
-                        Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                            .help("Refresh connection and account")
+                        HStack(spacing: 8) {
+                            AccessTopNavigation()
+                            Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                                .help("Refresh connection and account")
+                        }
                     }
                 }
             }

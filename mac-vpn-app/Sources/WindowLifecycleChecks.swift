@@ -104,7 +104,7 @@ enum WindowLifecycleChecks {
         await model.disconnect()
         check(!model.connected && model.connectionPhase == nil && !model.busy, "Fixture disconnect settles without invoking a real helper")
         model.requestConnect()
-        check(model.pinRequest != nil && !model.connected, "Quick connect still requires the PIN")
+        check(model.pinRequest != nil && !model.connected, "Requesting a connection requires the PIN")
         model.cancelPin()
     }
     private static func navigationClicks() async {
@@ -115,28 +115,19 @@ enum WindowLifecycleChecks {
             check(false, "Actual SwiftUI app window exists"); return
         }
         window.setContentSize(NSSize(width: 880, height: 620))
-        NSApp.setActivationPolicy(.regular); window.makeKeyAndOrderFront(nil)
+        NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(nanoseconds: 400_000_000)
         check(window.toolbar != nil, "Navigation test uses the real native titlebar")
-        func element(_ node: NSObject, identifier: String, depth: Int = 0) -> NSObject? {
-            guard depth < 30 else { return nil }
-            let idSelector = NSSelectorFromString("accessibilityIdentifier")
-            if node.responds(to: idSelector), let value = node.perform(idSelector)?.takeUnretainedValue() as? String, value == identifier { return node }
-            let childrenSelector = NSSelectorFromString("accessibilityChildren")
-            if node.responds(to: childrenSelector), let children = node.perform(childrenSelector)?.takeUnretainedValue() as? [NSObject] {
-                for child in children { if let found = element(child, identifier: identifier, depth: depth + 1) { return found } }
-            }
-            return nil
-        }
         let destinations: [(String, VPNModel.Section)] = [("ssh", .ssh), ("settings", .settings), ("profile", .profile), ("connection", .connection)]
         for (name, section) in destinations {
-            guard let control = element(window, identifier: "access-nav-" + name),
-                  let value = control.value(forKey: "accessibilityFrame") as? NSValue else {
-                check(false, "Native toolbar exposes " + name); return
+            await settle { SATToolbarHitTargets.views["access-nav-" + name]?.view?.window === window }
+            guard let view = SATToolbarHitTargets.views["access-nav-" + name]?.view, view.window === window else {
+                check(false, "Real titlebar contains " + name); return
             }
-            let frame = value.rectValue
-            check(frame.width > 8 && frame.height > 8 && window.frame.contains(NSPoint(x: frame.midX, y: frame.midY)), "Titlebar control fits the minimum window: " + name)
-            let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+            let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
+            print("Native toolbar hit area \(name): \(frame)")
+            check(frame.width > 8 && frame.height > 8 && window.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) && frame.midY > window.frame.maxY - 65, "Control fits actual titlebar at minimum width: " + name)
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { continue }
                 window.sendEvent(event)
@@ -186,7 +177,7 @@ enum WindowLifecycleChecks {
     }
     private static func check(_ condition: Bool, _ message: String) {
         if !condition {
-            if let view = NSApp.keyWindow?.contentView,
+            if let view = (NSApp.keyWindow ?? NSApp.windows.first(where: { $0.title == "HN Secure Access Terminal" }))?.contentView?.superview,
                let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                 view.cacheDisplay(in: view.bounds, to: bitmap)
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("mac-vpn-app/screenshots")

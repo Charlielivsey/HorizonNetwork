@@ -91,6 +91,11 @@ struct AccessTopNavigation: View {
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).help(title).accessibilityLabel(title)
             .accessibilityIdentifier("access-nav-\(section)")
+            .background {
+                if CommandLine.arguments.contains("--test-window-lifecycle") {
+                    SATToolbarHitTarget(identifier: "access-nav-\(section)").accessibilityHidden(true)
+                }
+            }
             .accessibilityAddTraits(model.section == section ? .isSelected : [])
     }
 }
@@ -423,4 +428,19 @@ struct AccessWelcome: View {
             }.padding(42).frame(maxWidth: 1020).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+}
+
+/// Non-interactive geometry probes exist only in the isolated native regression process.
+@MainActor
+enum SATToolbarHitTargets {
+    final class WeakView { weak var view: NSView?; init(_ view: NSView) { self.view = view } }
+    static var views: [String: WeakView] = [:]
+}
+struct SATToolbarHitTarget: NSViewRepresentable {
+    let identifier: String
+    func makeNSView(context: Context) -> HitView {
+        let view = HitView(); SATToolbarHitTargets.views[identifier] = SATToolbarHitTargets.WeakView(view); return view
+    }
+    func updateNSView(_ view: HitView, context: Context) { SATToolbarHitTargets.views[identifier] = SATToolbarHitTargets.WeakView(view) }
+    final class HitView: NSView { override func hitTest(_ point: NSPoint) -> NSView? { nil } }
 }
