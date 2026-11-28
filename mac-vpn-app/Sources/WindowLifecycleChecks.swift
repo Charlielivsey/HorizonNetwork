@@ -33,7 +33,7 @@ enum WindowLifecycleChecks {
         await navigationClicks()
         await pinEntry(automatic: false)
         await pinEntry(automatic: true)
-        print("All window lifecycle and manual PIN checks passed")
+        print("All native titlebar, lifecycle and automatic PIN checks passed")
     }
     private static func click(_ view: NSView, at point: NSPoint) {
         guard let window = view.window else { check(false, "Click target has a window"); return }
@@ -108,28 +108,45 @@ enum WindowLifecycleChecks {
         model.cancelPin()
     }
     private static func navigationClicks() async {
-        let model = VPNModel(preview: true)
-        model.stage = .ready; model.isSetUp = true
-        let window = NSWindow(contentRect: NSRect(x: 40, y: 100, width: 880, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: SignedInView().frame(width: 880, height: 620).environmentObject(model).background(MainWindowRegistration()))
-        window.contentView = host
-        NSApp.setActivationPolicy(.regular)
-        window.makeKeyAndOrderFront(nil)
-        try? await Task.sleep(nanoseconds: 200_000_000)
-        click(host, at: NSPoint(x: 37, y: 67))
-        try? await Task.sleep(nanoseconds: 500_000_000)
-        click(host, at: NSPoint(x: 140, y: 210))
-        await settle { model.section == .ssh }
-        check(model.section == .ssh, "Navigation responds to clicks away from its icon and text")
-        click(host, at: NSPoint(x: 37, y: 67))
-        try? await Task.sleep(nanoseconds: 500_000_000)
-        click(host, at: NSPoint(x: 140, y: 161))
-        await settle { model.section == .connection }
-        check(model.section == .connection, "Navigation returns to Connection after reopening the drawer")
+        let model = VPNModel.shared
+        model.stage = .ready; model.isSetUp = true; model.section = .connection
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        guard let window = NSApp.windows.first(where: { $0.title == "HN Secure Access Terminal" && $0.styleMask.contains(.titled) }) else {
+            check(false, "Actual SwiftUI app window exists"); return
+        }
+        window.setContentSize(NSSize(width: 880, height: 620))
+        NSApp.setActivationPolicy(.regular); window.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        check(window.toolbar != nil, "Navigation test uses the real native titlebar")
+        func element(_ node: NSObject, identifier: String, depth: Int = 0) -> NSObject? {
+            guard depth < 30 else { return nil }
+            let idSelector = NSSelectorFromString("accessibilityIdentifier")
+            if node.responds(to: idSelector), let value = node.perform(idSelector)?.takeUnretainedValue() as? String, value == identifier { return node }
+            let childrenSelector = NSSelectorFromString("accessibilityChildren")
+            if node.responds(to: childrenSelector), let children = node.perform(childrenSelector)?.takeUnretainedValue() as? [NSObject] {
+                for child in children { if let found = element(child, identifier: identifier, depth: depth + 1) { return found } }
+            }
+            return nil
+        }
+        let destinations: [(String, VPNModel.Section)] = [("ssh", .ssh), ("settings", .settings), ("profile", .profile), ("connection", .connection)]
+        for (name, section) in destinations {
+            guard let control = element(window, identifier: "access-nav-" + name),
+                  let value = control.value(forKey: "accessibilityFrame") as? NSValue else {
+                check(false, "Native toolbar exposes " + name); return
+            }
+            let frame = value.rectValue
+            check(frame.width > 8 && frame.height > 8 && window.frame.contains(NSPoint(x: frame.midX, y: frame.midY)), "Titlebar control fits the minimum window: " + name)
+            let point = window.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { continue }
+                window.sendEvent(event)
+            }
+            await settle { model.section == section }
+            check(model.section == section, "Actual titlebar mouse click opens " + name)
+        }
         let image = AnimatedImage.FillView(frame: NSRect(x: 0, y: 0, width: 44, height: 44))
         check(image.hitTest(NSPoint(x: 22, y: 22)) == nil, "Avatar artwork passes clicks to the account button")
-        window.close()
+        window.orderOut(nil)
     }
     private static func pinEntry(automatic: Bool) async {
         let model = VPNModel(preview: true)
@@ -156,14 +173,8 @@ enum WindowLifecycleChecks {
         check(model.pinRequest != nil && !model.connected && !model.pinBusy, "An incomplete PIN never starts verification")
         editor.insertText("6", replacementRange: NSRange(location: NSNotFound, length: 0))
         try? await Task.sleep(nanoseconds: 200_000_000)
-        if automatic {
-            await settle { model.connected && model.pinRequest == nil }
-            check(model.connected && model.pinRequest == nil, "Menu PIN connects after the sixth digit without Return or another click")
-        } else {
-            check(model.pinRequest != nil && !model.connected && !model.busy && !model.pinBusy, "Main-window PIN still waits for confirmation")
-            model.cancelPin()
-            check(model.pinRequest == nil && !model.connected, "Cancel leaves the VPN off")
-        }
+        await settle { model.connected && model.pinRequest == nil }
+        check(model.connected && model.pinRequest == nil, automatic ? "Menu PIN verifies after the sixth digit" : "Main-window PIN verifies after the sixth digit without another click")
         window.close()
         withExtendedLifetime(model) {}
     }

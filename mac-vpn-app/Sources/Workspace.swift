@@ -47,6 +47,7 @@ struct AccessToolbar: View {
             Text("Secure Access Terminal").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
             Spacer()
             if model.stage == .ready {
+                AccessTopNavigation()
                 HStack(spacing: 6) {
                     Circle().fill(model.connected ? Theme.success : Theme.muted).frame(width: 6, height: 6)
                     Text(model.connected ? "VPN connected" : "VPN disconnected").font(Theme.font(10, .semibold)).foregroundStyle(Theme.muted)
@@ -61,48 +62,34 @@ struct AccessToolbar: View {
     }
 }
 
-struct AccessRail: View {
-    var didNavigate: () -> Void = {}
+/// Navigation lives in the native titlebar; previews use these same controls.
+struct AccessTopNavigation: View {
     @EnvironmentObject var model: VPNModel
     @State private var account = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("WORKSPACE").font(Theme.font(8, .bold)).tracking(1.2).foregroundStyle(Theme.muted)
-                .padding(.horizontal, 12).padding(.bottom, 10)
+        HStack(spacing: 5) {
             nav("power", "Connection", .connection)
             nav("terminal", "Terminal", .ssh)
             nav("person.crop.circle", "Profile", .profile)
-            Spacer(minLength: 20)
             nav("slider.horizontal.3", "Settings", .settings)
-            Rectangle().fill(Theme.border).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 10)
             Button { account.toggle() } label: {
-                HStack(spacing: 9) {
-                    AvatarView(image: model.avatar, name: model.user?.displayName ?? "", size: 28)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(model.user?.displayName ?? "Your account").font(Theme.font(10, .bold)).foregroundStyle(Theme.text).lineLimit(1)
-                        Text("Your account").font(Theme.font(8)).foregroundStyle(Theme.muted)
-                    }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.muted)
-                }.padding(.horizontal, 8).frame(height: 44).contentShape(RoundedRectangle(cornerRadius: 11))
-            }.buttonStyle(.plain).help("Your account")
-                .popover(isPresented: $account, arrowEdge: .trailing) { WorkspaceAccountPanel(close: { account = false }).environmentObject(model) }
-        }.padding(.horizontal, 10).padding(.top, 24).padding(.bottom, 12).frame(width: 168)
-            .background(Theme.sidebar)
-            .overlay(alignment: .trailing) { Rectangle().fill(Theme.border).frame(width: 1) }
+                AvatarView(image: model.avatar, name: model.user?.displayName ?? "", size: 26)
+                    .frame(width: 30, height: 30).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Your account").accessibilityLabel("Your account")
+                .accessibilityIdentifier("access-account")
+                .popover(isPresented: $account) { WorkspaceAccountPanel(close: { account = false }).environmentObject(model) }
+        }
     }
-    private func nav(_ icon: String, _ label: String, _ section: VPNModel.Section) -> some View {
-        Button { didNavigate(); model.show(section) } label: {
-            HStack(spacing: 11) {
-                Image(systemName: icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
-                Text(label).font(Theme.font(11, .semibold))
-                Spacer(minLength: 0)
-            }.foregroundStyle(model.section == section ? Theme.accent : Theme.muted)
-                .padding(.horizontal, 12).frame(height: 42)
-                .background(RoundedRectangle(cornerRadius: 11).fill(model.section == section ? Theme.accentSoft : .clear))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(model.section == section ? Theme.accent.opacity(0.2) : .clear))
-                .contentShape(RoundedRectangle(cornerRadius: 11))
-        }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+    private func nav(_ icon: String, _ title: String, _ section: VPNModel.Section) -> some View {
+        Button { model.show(section) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 12))
+                Text(title).font(Theme.font(10, .semibold))
+            }.padding(.horizontal, 8).frame(height: 30)
+                .foregroundStyle(model.section == section ? Theme.accent : Theme.muted)
+                .background(RoundedRectangle(cornerRadius: 8).fill(model.section == section ? Theme.accentSoft : .clear))
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
             .accessibilityIdentifier("access-nav-\(section)")
             .accessibilityAddTraits(model.section == section ? .isSelected : [])
     }

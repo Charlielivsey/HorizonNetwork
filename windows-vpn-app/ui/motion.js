@@ -2,7 +2,7 @@
 // A damped spring, driven by pointer position and integrated in seconds. No app actions
 // or IPC here: a drag can never connect or disconnect the VPN.
 (()=>{
- const orb=document.getElementById('power'),menu=document.getElementById('workspace-menu');
+ const orb=document.getElementById('power');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let x=0,y=0,vx=0,vy=0,tx=0,ty=0,last=0,frame=0,drag=null,moved=false,suppressClick=false;
  function reset(){if(drag)suppressClick=moved;cancelAnimationFrame(frame);frame=0;x=y=vx=vy=tx=ty=last=0;drag=null;orb.style.removeProperty('translate');orb.style.removeProperty('rotate');}
@@ -23,7 +23,5 @@
  orb.addEventListener('click',e=>{if(suppressClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
  orb.addEventListener('lostpointercapture',()=>{drag=null;tx=ty=0;animate();});
  reduced.addEventListener('change',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
- menu.addEventListener('click',()=>{const open=document.body.classList.toggle('navigation-open');menu.setAttribute('aria-expanded',String(open));document.querySelector('.side').inert=!open;});
- document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('navigation-open')&&!e.target.closest('.side')&&!e.target.closest('#workspace-menu')){document.body.classList.remove('navigation-open');menu.setAttribute('aria-expanded','false');document.querySelector('.side').inert=true;}});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('navigation-open');menu.setAttribute('aria-expanded','false');document.querySelector('.side').inert=true;if(document.activeElement?.closest('.side'))menu.focus();reset();}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')reset();});
 })();

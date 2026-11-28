@@ -78,6 +78,9 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   const installed=await test(()=>global.__secureNetworkTest.vpn().controller.installed);
   assert.match(installed,/PrivateKey = [A-Za-z0-9+/]{43}=/);assert.ok(!installed.includes('<this device'),'the private key made here is in the configuration');
   await page.waitForTimeout(500);await shot('disconnected');
+  assert.equal(await page.locator('#workspace-menu').count(),0,'no second menu or header');
+  assert.equal(await page.locator('#connection-secondary').isVisible(),false,'no Quick connect');
+  for(const item of await page.locator('.nav').all()){assert.ok(await item.evaluate(e=>{const r=e.getBoundingClientRect(),bar=e.closest('.titlebar').getBoundingClientRect();return r.top>=bar.top&&r.bottom<=bar.bottom&&r.right<=innerWidth-140;}),'navigation fits native titlebar');}
   step('spring and compact layout');
   const orb=page.locator('#power'),bounds=await orb.boundingBox();
   await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);await page.mouse.down();await page.mouse.move(bounds.x+bounds.width/2+90,bounds.y+bounds.height/2+40,{steps:8});
@@ -86,7 +89,7 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   await page.waitForTimeout(1800);assert.ok(await orb.evaluate(e=>Math.abs(parseFloat(getComputedStyle(e).translate)||0)<1),'spring settles');
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await orb.locator('.halo').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='HN Secure Access Terminal').setSize(900,640));
-  await page.waitForTimeout(400);assert.ok(await page.locator('#toggle').evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight;}),'connect fits minimum window');
+  await page.waitForTimeout(400);for(const item of await page.locator('.nav').all()){assert.ok(await item.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=48&&r.right<=innerWidth-140;}),'top navigation fits 900px window');}assert.ok(await page.locator('#toggle').evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight;}),'connect fits minimum window');
   await shot('disconnected-small');
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='HN Secure Access Terminal').setSize(1080,760));
   step('pin');
@@ -112,7 +115,7 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   step('ssh');
   // SSH opens in its own terminal window (here, with pipes), to a real local SSH server: the password is typed
   // in the app and handed over once, keys are never offered, and the server's identity is confirmed in the app.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=ssh]').click();assert.equal(await page.locator('#ssh-user').inputValue(),'root','root by default');
+  await page.locator('[data-page=ssh]').click();assert.equal(await page.locator('#ssh-user').inputValue(),'root','root by default');
   await page.locator('#ssh-user').fill('charlie');await page.locator('#ssh-password').fill('server-pass-582');await page.waitForTimeout(400);await shot('ssh');
   await page.locator('#ssh-password').press('Enter');
   assert.equal(await page.locator('#ssh-password').inputValue(),'','the password field is cleared straight away');
@@ -135,12 +138,12 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   assert.equal(await page.locator('#dialog').isVisible(),false);
   step('profile');
   // Profile.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=profile]').click();await page.getByText('Where you’re signed in').waitFor();await page.getByText('VPN administrator').waitFor();
+  await page.locator('[data-page=profile]').click();await page.getByText('Where you’re signed in').waitFor();await page.getByText('VPN administrator').waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.profile-top .avatar')).backgroundImage.includes('data:image/png'));await page.waitForTimeout(500);await shot('profile');
   await page.locator('.item button',{hasText:'Sign out'}).click();await page.locator('#dialog',{hasText:'Sign out of that device?'}).waitFor();await page.locator('#dialog [data-choice=ok]').click();await page.getByText('Signed out of that device.').waitFor();
   step('settings');
   // Settings: preferences and an update, verified before it installs.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=settings]').click();await page.locator('[data-pref=connectOnLaunch]').click();
+  await page.locator('[data-page=settings]').click();await page.locator('[data-pref=connectOnLaunch]').click();
   await page.waitForFunction(()=>window.secureNetwork.state().then(s=>s.prefs.connectOnLaunch===true));
   await page.locator('#version',{hasText:LINUX?'for Linux':'for Windows'}).waitFor();await page.getByText(LINUX?'Open when I sign in':'Open when I sign in to Windows',{exact:true}).waitFor();
   await page.locator('#update-button').click();await page.locator('#update-button',{hasText:'Download update'}).waitFor();await page.waitForTimeout(300);await shot('settings');
@@ -150,18 +153,18 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   assert.ok((await test(()=>global.__secureNetworkTest.log.find(x=>x.install).install)).endsWith(RELEASE.file),'this platform’s own release');
   step('ssh while disconnected');
   // Disconnect, then SSH while disconnected asks for the PIN first and connects.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero.transitioning').waitFor();await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'disconnecting.png')});await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=ssh]').click();await page.locator('#ssh-password').fill('server-pass-582');await page.locator('#ssh-open').click();
+  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero.transitioning').waitFor();await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'disconnecting.png')});await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
+  await page.locator('[data-page=ssh]').click();await page.locator('#ssh-password').fill('server-pass-582');await page.locator('#ssh-open').click();
   await page.locator('#pin-title',{hasText:'connect and open SSH'}).waitFor();await typePin('246810');
   await page.waitForFunction(()=>window.secureNetwork.state().then(s=>s.vpn.connected&&s.ssh.opened===3));
   for(let i=0;i<100&&!String(await terminal(2)).includes('Welcome to the HN Group server');i++)await page.waitForTimeout(100);assert.match(await terminal(2),/Welcome to the HN Group server/);
   step('tray');
   // The tray's Connect opens the window on the PIN.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
+  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
   await test(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('sn:go',{page:'connection',connect:true}));await page.locator('#pin').waitFor();await page.locator('#pin-cancel').click();await page.locator('#layer').waitFor({state:'hidden'});
   step('sign out');
   // Sign out (asked in the window first) removes this PC from the VPN.
-  await page.locator('#workspace-menu').click();await page.locator('[data-page=settings]').click();await page.locator('#sign-out').click();await page.locator('#dialog',{hasText:'Sign out of HN Secure Access Terminal?'}).waitFor();await page.waitForTimeout(450);await shot('sign-out');
+  await page.locator('[data-page=settings]').click();await page.locator('#sign-out').click();await page.locator('#dialog',{hasText:'Sign out of HN Secure Access Terminal?'}).waitFor();await page.waitForTimeout(450);await shot('sign-out');
   await page.locator('#dialog [data-choice=ok]').click();await page.locator('#sign-in').waitFor({state:'visible'});
   assert.equal(await test(()=>global.__secureNetworkTest.vpn().controller.installed),null,'signing out removes the VPN configuration');
   assert.ok(!fs.existsSync(path.join(profileDir,'vpn.enc')),'and the saved sign-in');
