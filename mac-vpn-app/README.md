@@ -89,6 +89,13 @@ The server terminal panel now groups credentials in a compact form, identifies t
 
 The connection screen now centres a shield, connection state, fixed UK server pill and two actions, with live interface traffic and elapsed time when connected. Navigation opens from the hamburger. Welcome, SSH and the remaining native screens share the current charcoal/lavender interface and angular Group wordmark; the SAT terminal/lock product icon stays unchanged.
 
-Drag the shield and release it to exercise its native damped spring. Connect/disconnect stages follow the helper operation and subsequent status check; they do not insert pretend delays or report success before the interface is checked. Quick connect still opens the PIN prompt. Reduce Motion removes spring/arrival/ring motion. Copy SSH writes only the command, never credentials.
+Drag the shield and release it to exercise its native damped spring. Connect/disconnect stages follow the helper operation and subsequent status check; they do not insert pretend delays or report success before the interface is checked. Connect opens the PIN prompt. Reduce Motion removes spring/arrival/ring motion. Copy SSH writes only the command, never credentials.
 
 Traffic uses the fixed helper's read-only `transfer` command, which emits aggregate receive/send counters without peer keys. Older installed helpers show unavailable traffic until updated through the existing helper-update action. Histories reset after missing/reset counters and are capped at 60 samples. UI previews never execute the helper. CI captures connecting/disconnecting states and checks counter behaviour, PIN requirements, navigation and native lifecycle. Native compilation and AppKit checks require a Mac; Linux source checks are not a substitute.
+
+
+### 4.0.1 titlebar navigation and automatic PIN
+
+Connection, Terminal, Profile, Settings and the account control now live directly in the native titlebar. The second header and drawer are removed. Quick connect is removed; Copy SSH appears only while connected. Both the main-window and menu-bar PIN inputs verify automatically on the sixth digit, guard duplicate submissions, show checking/errors and refocus after a rejected PIN. The compact prompt has a single Cancel action.
+
+The native regression now uses the real SwiftUI app window and clicks measured toolbar positions at the minimum window width. Geometry probes are non-interactive and created only under the isolated test flag; production adds no probe views. Native keyboard checks cover automatic submission from both entry points.

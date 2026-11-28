@@ -55,3 +55,9 @@
 @media(prefers-reduced-motion:reduce){.hero:not(.transitioning),.hero.transitioning{animation:none}}
 
 .hero.transitioning .power .ring{border-color:#c5a8f568}.hero.transitioning .power svg{color:var(--accent)}
+/* Navigation is part of the draggable window header; each control has its own hit area. */
+.titlebar .side{position:static;inset:auto;translate:none;width:auto;display:flex;flex-direction:row;align-items:center;gap:4px;padding:0;margin-left:auto;box-shadow:none;border:0;background:transparent;transition:none;-webkit-app-region:no-drag}
+.titlebar .side .wordmark,.titlebar .side .menu-label,.titlebar .side .spacer,.titlebar #side-status,.titlebar .title-status{display:none!important}
+.titlebar .nav{height:30px;padding:0 9px;gap:5px;font-size:11px;white-space:nowrap;-webkit-app-region:no-drag}.titlebar .nav::before{display:none}.titlebar .nav svg{width:14px;height:14px}
+.titlebar .side-card{width:30px;height:30px;padding:2px;border:0;border-radius:8px;justify-content:center}.titlebar #side-user>span:not(.avatar),.titlebar #side-update>span{display:none}.titlebar .avatar{width:26px;height:26px}.titlebar .title-name{font-size:11px;white-space:nowrap}
+.hero-text .row:has(#connection-secondary[hidden]){max-width:330px}

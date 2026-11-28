@@ -12,8 +12,19 @@
 <!-- The window's own title bar: drag it to move the window; Windows and Linux draw their buttons on the right. -->
 <header class="titlebar">
  <img class="title-icon" src="assets/tray.png" alt="">
- <button id="workspace-menu" aria-label="Open navigation" aria-expanded="false">☰</button>
- <span class="title-name">HN Secure Access Terminal</span>
+ <span class="title-name">Secure Access Terminal</span>
+  <nav class="side" id="workspace-navigation" aria-label="HN Secure Access Terminal" hidden>
+   <img class="wordmark only-light" src="assets/hn-group-wordmark.svg" alt="HN Group"><img class="wordmark only-dark" src="assets/hn-group-wordmark-white.svg" alt="HN Group">
+   <p class="menu-label">Menu</p>
+   <button class="nav" data-page="connection"><svg data-icon="power"></svg>Connection</button>
+   <button class="nav" data-page="ssh"><svg data-icon="terminal"></svg>SSH</button>
+   <button class="nav" data-page="profile"><svg data-icon="user"></svg>Profile</button>
+   <button class="nav" data-page="settings"><svg data-icon="settings"></svg>Settings</button>
+   <div class="spacer"></div>
+   <button class="side-card update" id="side-update" hidden><svg data-icon="download"></svg><span>Update available</span></button>
+   <button class="side-card status" id="side-status"><i class="dot"></i><span><strong>Not connected</strong><small>Your own connection</small></span></button>
+   <button class="side-card user" id="side-user" aria-label="Your account" title="Your account"><span class="avatar" data-avatar></span><span><strong data-name></strong><small data-email></small></span></button>
+  </nav>
  <span class="title-status" id="title-status" hidden><i class="dot"></i><span></span></span>
 </header>
 
@@ -69,18 +80,7 @@
 
  <!-- Signed in and set up -->
  <section class="view shell" id="view-app" hidden>
-  <nav class="side" aria-label="HN Secure Access Terminal" inert>
-   <img class="wordmark only-light" src="assets/hn-group-wordmark.svg" alt="HN Group"><img class="wordmark only-dark" src="assets/hn-group-wordmark-white.svg" alt="HN Group">
-   <p class="menu-label">Menu</p>
-   <button class="nav" data-page="connection"><svg data-icon="power"></svg>Connection</button>
-   <button class="nav" data-page="ssh"><svg data-icon="terminal"></svg>SSH</button>
-   <button class="nav" data-page="profile"><svg data-icon="user"></svg>Profile</button>
-   <button class="nav" data-page="settings"><svg data-icon="settings"></svg>Settings</button>
-   <div class="spacer"></div>
-   <button class="side-card update" id="side-update" hidden><svg data-icon="download"></svg><span>Update available</span></button>
-   <button class="side-card status" id="side-status"><i class="dot"></i><span><strong>Not connected</strong><small>Your own connection</small></span></button>
-   <button class="side-card user" id="side-user"><span class="avatar" data-avatar></span><span><strong data-name></strong><small data-email></small></span></button>
-  </nav>
+
   <main class="main" id="main">
    <!-- Connection -->
    <section class="page" data-page-id="connection" hidden>
@@ -96,7 +96,7 @@
       <div id="connection-progress" hidden role="status"><div class="connection-track"><i></i></div><p id="connection-step">Starting your secure connection</p></div>
       <p class="location-pill"><svg data-icon="server"></svg>United Kingdom · HN Group</p>
       <p class="meta" id="hero-meta" hidden><svg data-icon="clock"></svg>Connected for <span id="elapsed">0:00</span></p>
-      <div class="row"><button class="btn primary" id="toggle">Connect</button><button class="btn glass" id="connection-secondary">Quick connect</button></div>
+      <div class="row"><button class="btn primary" id="toggle">Connect</button><button class="btn glass" id="connection-secondary" hidden>Copy SSH</button></div>
      </div>
     </div>
     <div class="traffic-cards" id="traffic-cards" hidden><div class="traffic-card"><small>↓ Down</small><strong id="traffic-down">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-down"/></svg></div><div class="traffic-card"><small>↑ Up</small><strong id="traffic-up">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-up"/></svg></div><div class="traffic-card"><small>◷ Connected</small><strong id="session-time">0:00</strong><small>WireGuard</small></div></div>

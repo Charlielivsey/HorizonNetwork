@@ -407,7 +407,7 @@ final class VPNModel: ObservableObject {
 
     func show(_ section: Section) {
         self.section = section
-        if section == .profile { Task { await loadProfile() } }
+        if section == .profile && !preview { Task { await loadProfile() } }
     }
 
     // MARK: Updates

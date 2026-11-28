@@ -259,7 +259,7 @@ struct MainView: View {
         .font(Theme.font(14))
         .foregroundStyle(Theme.text)
         .toolbar {
-            if !model.preview {
+            if !model.preview || CommandLine.arguments.contains("--test-window-lifecycle") {
                 ToolbarItem(placement: .navigation) {
                     HStack(spacing: 15) {
                         HNWordmark(height: 22)
@@ -269,8 +269,11 @@ struct MainView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     if model.stage == .ready {
-                        Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                            .help("Refresh connection and account")
+                        HStack(spacing: 8) {
+                            AccessTopNavigation()
+                            Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                                .help("Refresh connection and account")
+                        }
                     }
                 }
             }
@@ -281,19 +284,9 @@ struct MainView: View {
 struct SignedInView: View {
     @EnvironmentObject var model: VPNModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var navigationOpen = false
     var body: some View {
         VStack(spacing: 0) {
-            if model.preview { AccessToolbar() }
-            HStack(spacing: 12) {
-                Button { withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) { navigationOpen.toggle() } } label: {
-                    Image(systemName: "line.3.horizontal").frame(width: 30, height: 30)
-                }.buttonStyle(.plain).accessibilityLabel("Open navigation").accessibilityIdentifier("access-menu")
-                Text("Secure Access Terminal").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted)
-                Spacer()
-                Text(model.connected ? "Connected" : "Not connected").font(Theme.font(10)).foregroundStyle(model.connected ? Theme.success : Theme.muted)
-            }.padding(.horizontal, 22).padding(.vertical, 8)
-            ZStack(alignment: .leading) {
+            if model.preview && !CommandLine.arguments.contains("--test-window-lifecycle") { AccessToolbar() }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         notices
@@ -313,15 +306,7 @@ struct SignedInView: View {
                     .padding(.horizontal, 30).padding(.top, 28).padding(.bottom, 24)
                     .frame(maxWidth: 1040, alignment: .leading).frame(maxWidth: .infinity)
                 }
-                if navigationOpen {
-                    HStack(spacing: 0) {
-                        AccessRail(didNavigate: { navigationOpen = false }).frame(maxHeight: .infinity)
-                        Color.black.opacity(0.12).contentShape(Rectangle()).onTapGesture { navigationOpen = false }
-                    }.transition(.move(edge: .leading).combined(with: .opacity))
-                }
-            }
         }
-            .onExitCommand { navigationOpen = false }
     }
 
     @ViewBuilder private var notices: some View {
@@ -652,6 +637,7 @@ struct MenuSSHForm: View {
 
 /// PIN input is sanitised here; the enclosing confirmation controls submission.
 struct PinEntry: View {
+    @Environment(\.isEnabled) private var enabled
     @Binding var code: String
     var compact = false
     var submit: () -> Void = {}
@@ -678,10 +664,11 @@ struct PinEntry: View {
             }.contentShape(Rectangle()).onTapGesture { focused = true }
         }
         .onAppear { focused = true }
+        .onChange(of: enabled) { value in if value { focused = true } }
     }
 }
 
-/// Menu-bar entry submits a complete PIN immediately; the main window retains manual confirmation.
+/// Both entry points verify a complete PIN immediately, with one submission in flight.
 struct PinConfirmation: View {
     @EnvironmentObject var model: VPNModel
     var compact = false
@@ -695,22 +682,16 @@ struct PinConfirmation: View {
             if let message = model.pinError {
                 Text(message).font(Theme.font(10)).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(compact ? "Connects automatically when your PIN is accepted." : "Press Connect when you’re ready.").font(Theme.font(10)).foregroundStyle(Theme.muted)
+                HStack(spacing: 7) {
+                    if working { ProgressView().controlSize(.small) }
+                    Text(working ? "Checking your PIN…" : "Checks automatically after the sixth digit.")
+                }.font(Theme.font(10)).foregroundStyle(Theme.muted)
             }
-            HStack(spacing: 10) {
-                Button("Cancel") { code = ""; model.cancelPin() }
-                    .buttonStyle(AccessActionStyle(primary: false)).keyboardShortcut(.cancelAction).disabled(working)
-                Button(action: confirm) {
-                    HStack(spacing: 8) {
-                        if working { ProgressView().controlSize(.small).tint(.white) }
-                        Text(working ? "Checking…" : model.pinRequest?.ssh == nil ? "Connect VPN" : "Connect & open SSH")
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.right")
-                    }
-                }.buttonStyle(AccessActionStyle(wide: true)).disabled(code.count != 6 || working)
-            }
+            Button("Cancel") { code = ""; model.cancelPin() }
+                .buttonStyle(AccessActionStyle(primary: false, wide: true))
+                .keyboardShortcut(.cancelAction).disabled(working)
         }.onChange(of: code) { value in
-            if compact && value.count == 6 { confirm() }
+            if value.count == 6 { confirm() }
         }.onChange(of: model.pinError) { error in if error != nil { code = "" } }
             .onDisappear { code = "" }
     }
@@ -743,17 +724,16 @@ struct PinSheet: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     Image(systemName: "lock.shield").font(.system(size: 22, weight: .medium)).foregroundStyle(Theme.accent)
                         .frame(width: 42, height: 42).background(RoundedRectangle(cornerRadius: 13).fill(Theme.surface2))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Confirm connection").font(Theme.font(19, .bold)).tracking(-0.4)
+                        Text("Connect securely").font(Theme.font(19, .bold)).tracking(-0.4)
                         Text("United Kingdom · HN Group").font(Theme.font(10)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
                 }
-                Rectangle().fill(Theme.border.opacity(0.6)).frame(height: 1)
                 if let user = model.user {
                     HStack(spacing: 9) {
                         AvatarView(image: model.avatar, name: user.displayName, size: 25)
@@ -763,7 +743,7 @@ struct PinSheet: View {
                 }
                 PinConfirmation()
             }
-            .padding(24).frame(width: 380)
+            .padding(22).frame(width: 350)
             .background(RoundedRectangle(cornerRadius: 22).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.border))
             .shadow(color: .black.opacity(0.2), radius: 18, y: 8)

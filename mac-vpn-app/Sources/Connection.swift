@@ -54,17 +54,16 @@ struct AccessConnection: View {
                                 Label(model.connected ? "Disconnect" : "Connect", systemImage: "power").frame(maxWidth: .infinity, minHeight: 12)
                             }.buttonStyle(AccessActionStyle(primary: !model.connected, wide: true))
                                 .disabled(model.busy || model.sshBusy || model.pinRequest != nil)
-                            Button {
-                                if model.connected {
+                            if model.connected {
+                                Button {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString("ssh \(model.sshUser)@\(VPNModel.serverAddress)", forType: .string)
                                     copied = true
-                                } else { model.requestConnect() }
-                            } label: {
-                                Label(model.connected ? (copied ? "Copied" : "Copy SSH") : "Quick connect", systemImage: model.connected ? "doc.on.doc" : "bolt")
-                                    .frame(maxWidth: .infinity, minHeight: 12)
-                            }.buttonStyle(AccessActionStyle(primary: false, wide: true))
-                                .disabled(model.busy || model.sshBusy || model.pinRequest != nil)
+                                } label: {
+                                    Label(copied ? "Copied" : "Copy SSH", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 12)
+                                }.buttonStyle(AccessActionStyle(primary: false, wide: true))
+                                    .disabled(model.busy || model.sshBusy || model.pinRequest != nil)
+                            }
                         }.frame(maxWidth: 530)
                         if model.connected {
                             HStack(spacing: 12) {

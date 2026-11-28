@@ -21,7 +21,7 @@ jobs:
           test -s "$APP/Contents/Resources/MenuBarTemplate@2x.png"
           test -s "$APP/Contents/Resources/MenuBarConnectedTemplate@2x.png"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Contents/Info.plist"
-      - name: Check native popover clicks, navigation, lifecycle and manual PIN
+      - name: Check actual titlebar clicks, lifecycle and automatic PIN
         run: '"mac-vpn-app/build/HN Secure Access Terminal.app/Contents/MacOS/HN Secure Network" --test-window-lifecycle'
         timeout-minutes: 2
       - name: Capture native check diagnostics on failure

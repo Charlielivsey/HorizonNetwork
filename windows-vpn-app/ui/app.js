@@ -146,7 +146,7 @@ async function openSSH(){
 function sshOpened(){toast('The SSH session is opening in its own window.',false);usernameDraft=null;}
 
 // ---------- Pages ----------
-function go(id){document.querySelector('.side').inert=true;document.body.classList.remove('navigation-open');$('workspace-menu').setAttribute('aria-expanded','false');if(!['connection','ssh','profile','settings'].includes(id))return;if(page!==id){page=id;if(id==='profile')loadProfile();$('main').scrollTo(0,0);}render();if(id==='ssh'&&!current)requestAnimationFrame(()=>{if(!current)sshPassword.focus();});}
+function go(id){if(!['connection','ssh','profile','settings'].includes(id))return;if(page!==id){page=id;if(id==='profile')loadProfile();$('main').scrollTo(0,0);}render();if(id==='ssh'&&!current)requestAnimationFrame(()=>{if(!current)sshPassword.focus();});}
 api.onGo(target=>{go(target.page);if(target.connect&&state?.vpn.ready&&!state.vpn.connected)askPin();});
 
 async function loadProfile(){if(profileLoading)return;profileLoading=true;drawProfile();const r=await act('profile');profileLoading=false;if(r)profile=r;drawProfile();render();}
@@ -164,7 +164,7 @@ function drawProfile(){
 function stage(){const v=state.vpn;return!v.signedIn?'welcome':(!v.ready||v.removed)?'setup':'app';}
 function render(){if(!state)return;showPlatform();const v=state.vpn,s=stage();
  if(s!==view){view=s;document.body.dataset.view=s;for(const id of['welcome','setup','app'])showIf('view-'+id,id===s);if(s!=='app'){profile=null;drawProfile();}}
- const ts=$('title-status');showIf(ts,s==='app');ts.classList.toggle('on',v.connected);setText(ts.lastElementChild,v.connected?'Protected':'Not connected');
+ showIf('workspace-navigation',s==='app');const ts=$('title-status');showIf(ts,s==='app');ts.classList.toggle('on',v.connected);setText(ts.lastElementChild,v.connected?'Protected':'Not connected');
  // The person's name and picture, wherever they appear.
  for(const a of $$('[data-avatar]')){setText(a,avatarData?'':initials(v.user?.displayName));const image=avatarData?'url("'+avatarData+'")':'';if(a.style.backgroundImage!==image)a.style.backgroundImage=image;}
  for(const n of $$('[data-name]'))setText(n,v.user?.displayName||'');for(const n of $$('[data-email]'))setText(n,v.user?.email||'');for(const n of $$('[data-first]'))setText(n,first(v.user?.displayName));
@@ -194,7 +194,7 @@ function renderApp(v){
  if(page==='connection'){
   setText('today',new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));setText('greeting',greeting()+', '+first(v.user?.displayName));
   showIf('banner-outdated',v.outdated);showIf('banner-shared',v.shared);showIf('banner-unreachable',on&&v.reachable===false);
-  setText('connection-secondary',on?'Copy SSH':'Quick connect');$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',on&&!working);setText('connection-identity','Signed in as '+(v.user?.displayName||'HN Group staff'));drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
+  showIf('connection-secondary',on&&!working);$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',on&&!working);setText('connection-identity','Signed in as '+(v.user?.displayName||'HN Group staff'));drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
   $('hero').querySelector('.pill .dot').classList.toggle('on',on);setText('hero-pill',on?'Protected':'Not protected');
   setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'Protected':'Not protected');
   setText('hero-text',on?'Connected to HN Group’s private network.':'Your private network, one connection away. Enter your PIN to connect.');
@@ -248,4 +248,4 @@ function drawTraffic(traffic){
 }
 setInterval(()=>{if(state?.connectedAt)setText('session-time',Math.max(0,Math.floor((Date.now()-state.connectedAt)/60000))+':'+String(Math.max(0,Math.floor((Date.now()-state.connectedAt)/1000))%60).padStart(2,'0'));},1000);
 
-$('connection-secondary').addEventListener('click',async()=>{if(state?.vpn.connected){if(await act('copy-ssh'))toast('SSH command copied.',false);}else connectClicked();});
+$('connection-secondary').addEventListener('click',async()=>{if(state?.vpn.connected){if(await act('copy-ssh'))toast('SSH command copied.',false);}});
