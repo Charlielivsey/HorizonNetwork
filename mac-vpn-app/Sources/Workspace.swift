@@ -3,9 +3,9 @@ import AppKit
 
 // Mac-first presentation. Authentication, VPN, SSH and updater state remain in VPNModel.
 enum AccessDesign {
-    static let ink = Color(hex: 0x110D20)
-    static let violet = Color(hex: 0x9871EF)
-    static let fill = LinearGradient(colors: [Color(hex: 0x8655DB), Color(hex: 0x6331B9)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let ink = Color(hex: 0x252629)
+    static let violet = Theme.accent
+    static let fill = LinearGradient(colors: [Theme.accent, Theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let line = Theme.border.opacity(0.65)
 }
 
@@ -26,15 +26,15 @@ struct AccessActionStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(Theme.font(12, .bold))
-            .foregroundStyle(primary ? Color.white : Theme.text)
+            .foregroundStyle(primary ? Color(hex: 0x252629) : Theme.text)
             .padding(.horizontal, 18).frame(maxWidth: wide ? .infinity : nil, minHeight: 42)
             .background(RoundedRectangle(cornerRadius: 12).fill(primary ? AnyShapeStyle(AccessDesign.fill) : AnyShapeStyle(Theme.surface2)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(primary ? Color.white.opacity(0.16) : Theme.border.opacity(0.6)))
             .shadow(color: primary && enabled ? Theme.purple.opacity(0.18) : .clear, radius: 8, y: 3)
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: 12))
-            .scaleEffect(configuration.isPressed && enabled && !reduceMotion ? 0.985 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && enabled && !reduceMotion ? 0.95 : 1)
+            .animation(reduceMotion ? nil : .interpolatingSpring(stiffness: 290, damping: 17), value: configuration.isPressed)
     }
 }
 
@@ -104,144 +104,6 @@ struct AccessRail: View {
         }.buttonStyle(.plain).help(label).accessibilityLabel(label)
             .accessibilityIdentifier("access-nav-\(section)")
             .accessibilityAddTraits(model.section == section ? .isSelected : [])
-    }
-}
-
-/// A purpose-drawn route illustration, rather than a giant power button or a dashboard of tiles.
-struct AccessRouteArtwork: View {
-    var connected: Bool
-    var body: some View {
-        GeometryReader { geometry in
-            let w = geometry.size.width, h = geometry.size.height
-            ZStack {
-                RoundedRectangle(cornerRadius: 26).fill(LinearGradient(colors: [Color(hex: 0x221539), AccessDesign.ink, Color(hex: 0x152C36)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Canvas(rendersAsynchronously: true) { context, size in
-                    for column in 0..<24 {
-                        for row in 0..<17 {
-                            let rect = CGRect(x: CGFloat(column) * size.width / 23, y: CGFloat(row) * size.height / 16, width: 1.4, height: 1.4)
-                            context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.09)))
-                        }
-                    }
-                    for i in 0..<5 {
-                        let inset = CGFloat(i) * 17
-                        let r = CGRect(x: size.width * 0.5 - 132 + inset, y: size.height * 0.41 - 80 + inset * 0.4, width: 264 - inset * 2, height: 160 - inset * 0.8)
-                        context.stroke(Path(ellipseIn: r), with: .color(AccessDesign.violet.opacity(0.08 + Double(i) * 0.018)), lineWidth: 1)
-                    }
-                    var path = Path()
-                    path.move(to: CGPoint(x: size.width * 0.17, y: size.height * 0.76))
-                    path.addCurve(to: CGPoint(x: size.width * 0.83, y: size.height * 0.76), control1: CGPoint(x: size.width * 0.27, y: size.height * 0.1), control2: CGPoint(x: size.width * 0.73, y: size.height * 0.1))
-                    context.stroke(path, with: .color(AccessDesign.violet.opacity(0.16)), lineWidth: 9)
-                    context.stroke(path, with: .linearGradient(Gradient(colors: [AccessDesign.violet, Color(hex: 0x88DFC0)]), startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: size.width, y: size.height)), style: StrokeStyle(lineWidth: 1.5, dash: connected ? [] : [5, 6]))
-                }.padding(15)
-                VStack(spacing: 9) {
-                    ZStack(alignment: .bottomTrailing) {
-                        RoundedRectangle(cornerRadius: 22).fill(LinearGradient(colors: [Color(hex: 0x58437F), Color(hex: 0x29203F)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.18)))
-                        Image(systemName: "lock.shield").font(.system(size: 32, weight: .light)).foregroundStyle(.white.opacity(0.94))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        Circle().fill(connected ? Color(hex: 0x88DFC0) : Color(hex: 0xBAAACF)).frame(width: 10, height: 10)
-                            .overlay(Circle().stroke(AccessDesign.ink, lineWidth: 3)).offset(x: 3, y: 3)
-                    }.frame(width: 76, height: 76).shadow(color: .black.opacity(0.2), radius: 18, y: 8)
-                    Text(connected ? "PRIVATE CONNECTION" : "YOUR PRIVATE NETWORK")
-                        .font(Theme.font(7, .bold)).tracking(1.8).foregroundStyle(.white.opacity(0.48))
-                }.position(x: w / 2, y: h * 0.40)
-                HStack(alignment: .top) {
-                    endpoint("laptopcomputer", "This Mac", "Your device")
-                    Spacer()
-                    endpoint("server.rack", "United Kingdom", "HN Group")
-                }.padding(.horizontal, 24).position(x: w / 2, y: h * 0.84)
-            }.clipShape(RoundedRectangle(cornerRadius: 26))
-                .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.07)))
-        }.transaction { $0.animation = nil }.accessibilityHidden(true)
-    }
-    private func endpoint(_ icon: String, _ title: String, _ subtitle: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(Color(hex: 0xD3C3F5))
-                .frame(width: 34, height: 34).background(RoundedRectangle(cornerRadius: 11).fill(Color(hex: 0x29213C)))
-                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(.white.opacity(0.1)))
-            Text(title).font(Theme.font(10, .bold)).foregroundStyle(.white.opacity(0.85))
-            Text(subtitle).font(Theme.font(8)).foregroundStyle(.white.opacity(0.4))
-        }.frame(width: 104)
-    }
-}
-
-struct AccessConnection: View {
-    @EnvironmentObject var model: VPNModel
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Your connection").font(Theme.font(23, .bold)).tracking(-0.6)
-                    Text("Private access to HN Group.").font(Theme.font(12)).foregroundStyle(Theme.muted)
-                }
-                Spacer()
-                Label("United Kingdom", systemImage: "globe.europe.africa").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted)
-            }
-            if !model.isSetUp || !model.wireGuardInstalled { AccessSetup() }
-            else {
-                HStack(spacing: 24) {
-                    AccessRouteArtwork(connected: model.connected).frame(maxWidth: .infinity).frame(height: 304)
-                    control.frame(width: 272)
-                }
-                HStack(spacing: 0) {
-                    detail("laptopcomputer", "THIS MAC", model.deviceName ?? "This device")
-                    Rectangle().fill(Theme.border).frame(width: 1, height: 32).padding(.horizontal, 18)
-                    detail("server.rack", "PRIVATE SERVER", VPNModel.serverAddress)
-                    Rectangle().fill(Theme.border).frame(width: 1, height: 32).padding(.horizontal, 18)
-                    detail("terminal", "SSH ACCESS", !model.connected ? "VPN required" : model.serverReachable == true ? "Ready to connect" : model.serverReachable == false ? "Not responding" : "Checking…")
-                }.padding(.horizontal, 18).padding(.vertical, 18)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.surface.opacity(0.65)))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(AccessDesign.line))
-                HStack(spacing: 6) {
-                    Image(systemName: "menubar.rectangle")
-                    Text("Close the window. Your connection stays with you in the menu bar.")
-                }.font(Theme.font(10)).foregroundStyle(Theme.muted).padding(.horizontal, 2)
-            }
-        }
-    }
-    private var control: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            HStack(spacing: 6) {
-                Circle().fill(model.connected ? Theme.success : Theme.muted).frame(width: 6, height: 6)
-                Text(model.busy ? "UPDATING" : model.connected ? "CONNECTED" : "DISCONNECTED").font(Theme.font(8, .bold)).tracking(1.4).foregroundStyle(model.connected ? Theme.success : Theme.muted)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.connected ? "You’re connected." : "Ready when you are.").font(Theme.font(22, .bold)).tracking(-0.5)
-                Text(model.connected ? "Your Mac is connected to the HN Group VPN." : "Connect this Mac to HN Group’s private network.")
-                    .font(Theme.font(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true).lineSpacing(2)
-            }
-            VStack(spacing: 12) {
-                metric("Protocol", "WireGuard")
-                HStack {
-                    Text("Session").foregroundStyle(Theme.muted)
-                    Spacer()
-                    if model.connected, let since = model.connectedSince {
-                        TimelineView(.periodic(from: .now, by: 1)) { t in Text(duration(t.date.timeIntervalSince(since))).monospacedDigit() }
-                    } else { Text("Not connected") }
-                }.font(Theme.font(11, .medium))
-            }.padding(.vertical, 4)
-            Button { Task { await model.toggle() } } label: {
-                HStack(spacing: 8) { if model.busy { ProgressView().controlSize(.small).tint(.white) }; Image(systemName: "power"); Text(model.busy ? "Please wait…" : model.connected ? "Disconnect" : "Connect VPN"); Spacer(); Image(systemName: "arrow.right") }
-            }.buttonStyle(AccessActionStyle(wide: true)).disabled(model.busy || model.sshBusy || model.pinRequest != nil)
-            Button { model.show(.ssh) } label: {
-                HStack(spacing: 8) { Image(systemName: "terminal"); Text("Open server terminal"); Spacer(); Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)) }.frame(minHeight: 36).contentShape(Rectangle())
-            }.buttonStyle(.plain).font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted).padding(.horizontal, 2)
-        }.padding(.vertical, 12)
-    }
-    private func metric(_ title: String, _ value: String) -> some View {
-        HStack { Text(title).foregroundStyle(Theme.muted); Spacer(); Text(value) }.font(Theme.font(11, .medium))
-    }
-    private func detail(_ icon: String, _ label: String, _ value: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.accent)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(label).font(Theme.font(7, .bold)).tracking(1).foregroundStyle(Theme.muted)
-                Text(value).font(Theme.font(10, .semibold)).lineLimit(1).truncationMode(.middle)
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-    private func duration(_ t: TimeInterval) -> String {
-        let s = max(0, Int(t)); return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 }
 
@@ -347,7 +209,7 @@ struct AccessSSH: View {
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).padding(.bottom, 24)
         }.frame(height: 323)
-            .background(LinearGradient(colors: [Color(hex: 0x221635), AccessDesign.ink, Color(hex: 0x17212D)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.1)))
     }
@@ -544,7 +406,12 @@ struct AccessWelcome: View {
         VStack(spacing: 0) {
             if model.preview { AccessToolbar() }
             HStack(spacing: 48) {
-                AccessRouteArtwork(connected: false).frame(maxWidth: .infinity).frame(height: 370)
+                VStack(spacing: 26) {
+                    HNWordmark(height: 30)
+                    SATShield(connected: false, working: model.stage == .waiting)
+                    Text("Secure Access Terminal").font(Theme.font(20, .semibold)).tracking(-0.5)
+                    Text("Your connection to HN Group").font(Theme.font(12)).foregroundStyle(Theme.muted)
+                }.frame(maxWidth: .infinity).frame(height: 370)
                 VStack(alignment: .leading, spacing: 20) {
                     Text(model.stage == .waiting ? "See you in\na moment." : "Your network,\nwithin reach.")
                         .font(Theme.font(31, .bold)).tracking(-1)

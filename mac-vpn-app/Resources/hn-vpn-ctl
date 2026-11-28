@@ -25,6 +25,12 @@ case "${1:-}" in
       if [[ "$iface" =~ ^utun[0-9]+$ ]] && wg show "$iface" >/dev/null 2>&1; then echo up; else echo down; fi
     else echo down; fi
     ;;
+  transfer)
+    [ -f /var/run/wireguard/hn-vpn.name ] || exit 3
+    iface=$(cat /var/run/wireguard/hn-vpn.name)
+    [[ "$iface" =~ ^utun[0-9]+$ ]] || exit 2
+    wg show "$iface" transfer | awk 'BEGIN { rx=0; tx=0 } { rx+=$2; tx+=$3 } END { printf "%.0f %.0f\n", rx, tx }'
+    ;;
   handshake)
     [ -f /var/run/wireguard/hn-vpn.name ] || { echo 0; exit 0; }
     iface=$(cat /var/run/wireguard/hn-vpn.name)
@@ -37,7 +43,7 @@ case "${1:-}" in
     echo removed
     ;;
   *)
-    echo 'usage: hn-vpn-ctl up|down|status|remove' >&2
+    echo 'usage: hn-vpn-ctl up|down|status|transfer|handshake|remove' >&2
     exit 2
     ;;
 esac

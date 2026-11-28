@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 import CoreText
 
-/// The authorised HN Group look: Plus Jakarta Sans, the HN palette and stripe, purple actions,
-/// rounded cards and soft shadows, in light and dark.
+/// Current HN interface: fixed charcoal surfaces, white type and lavender actions.
+/// The independent SAT product icon and native menu-bar assets are retained.
 enum Theme {
     // HN Group palette.
     static let pink = Color(hex: 0xE97DE8)
@@ -15,18 +15,18 @@ enum Theme {
     static let green = Color(hex: 0x5FAE7B)
     static let navy = Color(hex: 0x1C2135)
 
-    // Surfaces and text, matching the staff portal in light and dark.
-    static let background = Color.dynamic(light: 0xFAF8FD, dark: 0x100D1A)
-    static let sidebar = Color.dynamic(light: 0xF3EEFA, dark: 0x211A2E)
-    static let surface = Color.dynamic(light: 0xFFFFFF, dark: 0x211A2E)
-    static let surface2 = Color.dynamic(light: 0xEFE8F9, dark: 0x2B233C)
-    static let text = Color.dynamic(light: 0x1D1630, dark: 0xF4F0FD)
-    static let muted = Color.dynamic(light: 0x66597C, dark: 0xB3A6C5)
-    static let border = Color.dynamic(light: 0xE8E0F2, dark: 0x372D48)
-    static let accent = Color.dynamic(light: 0x6731AD, dark: 0xC3A2FF)
-    static let accentSoft = Color.dynamic(light: 0xEFE8F9, dark: 0x39304D)
-    static let success = Color.dynamic(light: 0x2E7D4F, dark: 0x7CD3A0)
-    static let danger = Color.dynamic(light: 0xB4234F, dark: 0xF28AA8)
+    // Fixed surfaces and text, matching the current staff workspace.
+    static let background = Color.dynamic(light: 0x252629, dark: 0x252629)
+    static let sidebar = Color.dynamic(light: 0x252629, dark: 0x252629)
+    static let surface = Color.dynamic(light: 0x303136, dark: 0x303136)
+    static let surface2 = Color.dynamic(light: 0x393A40, dark: 0x393A40)
+    static let text = Color.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let muted = Color.dynamic(light: 0xBEBAC8, dark: 0xBEBAC8)
+    static let border = Color.dynamic(light: 0x484650, dark: 0x484650)
+    static let accent = Color.dynamic(light: 0xC5A8F5, dark: 0xC5A8F5)
+    static let accentSoft = Color.dynamic(light: 0x40384E, dark: 0x40384E)
+    static let success = Color.dynamic(light: 0x83D4AF, dark: 0x83D4AF)
+    static let danger = Color.dynamic(light: 0xF28AA8, dark: 0xF28AA8)
 
     /// The eight-colour HN stripe, with its proportions.
     static let stripe: [(Color, CGFloat)] = [(pink, 14), (purple, 14), (yellow, 6), (teal, 20), (plum, 10), (raspberry, 10), (green, 13), (navy, 13)]
@@ -102,7 +102,7 @@ struct HNWordmark: View {
     let height: CGFloat
     init(height: CGFloat = 30) { self.height = height }
     var body: some View {
-        if let image = BundledArt.image(scheme == .dark ? "wordmark-white" : "wordmark") {
+        if let image = BundledArt.image("wordmark-white") {
             Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit).frame(height: height)
                 .accessibilityLabel("HN Group")
         } else {
@@ -161,7 +161,7 @@ struct AppMark: View {
     }
 }
 
-/// HN buttons: purple pill for the main action, outlined for others.
+/// HN actions use charcoal type on lavender, with outlined secondary controls.
 struct HNButtonStyle: ButtonStyle {
     let primary: Bool
     let wide: Bool
@@ -178,7 +178,7 @@ private struct HNButtonLabel: View {
     @Environment(\.isEnabled) private var enabled
     var body: some View {
         configuration.label.font(Theme.font(12, .semibold))
-            .foregroundStyle(primary ? Color.white : Theme.text)
+            .foregroundStyle(primary ? Color(hex: 0x252629) : Theme.text)
             .padding(.horizontal, 16).frame(maxWidth: wide ? .infinity : nil, minHeight: 40)
             .background(RoundedRectangle(cornerRadius: 12).fill(primary ? AnyShapeStyle(AccessDesign.fill) : AnyShapeStyle(Theme.surface2)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(primary ? Color.white.opacity(0.14) : Theme.border))

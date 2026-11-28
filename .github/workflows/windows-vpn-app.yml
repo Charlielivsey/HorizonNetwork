@@ -3,7 +3,7 @@ name: Build HN Secure Access Terminal for Windows
 # Tests run before pushing (npm test and npm run test:desktop in windows-vpn-app); GitHub only builds and publishes.
 on:
   push:
-    branches: [claude/confident-volta-gxjboo]
+    branches: [claude/confident-volta-gxjboo, codex/sat-native-builds-20261128]
     paths: ['windows-vpn-app/**', '.github/workflows/windows-vpn-app.yml']
   workflow_dispatch:
 permissions:

@@ -29,6 +29,7 @@ enum WindowLifecycleChecks {
         window.performClose(nil)
         await settle { NSApp.activationPolicy() == .accessory }
         check(NSApp.activationPolicy() == .accessory, "Repeated close keeps menu-only mode")
+        await connectionState()
         await navigationClicks()
         await pinEntry(automatic: false)
         await pinEntry(automatic: true)
@@ -86,6 +87,26 @@ enum WindowLifecycleChecks {
         await settle { !menu.popover.isShown && menu.popover.contentViewController == nil }
         check(!menu.popover.isShown && menu.popover.contentViewController == nil, "Escape closes the menu from a secure form and releases its draft")
     }
+    private static func connectionState() async {
+        var traffic = SATTraffic()
+        traffic.accept("100 200", at: 0)
+        check(traffic.down.isEmpty, "First traffic reading establishes a baseline")
+        traffic.accept("4196 1224", at: 2)
+        check(traffic.down == [2048] && traffic.up == [512], "Traffic uses counter deltas and elapsed seconds")
+        for i in 1...100 { traffic.accept("\(4196 + i * 2000) \(1224 + i * 1000)", at: Double(2 + i * 2)) }
+        check(traffic.down.count == 60 && traffic.up.count == 60, "Traffic histories are bounded")
+        traffic.accept("1 2", at: 204)
+        check(traffic.down.isEmpty && traffic.up.isEmpty, "Counter resets clear previous rates")
+        traffic.accept("unavailable", at: 206)
+        check(traffic.down.isEmpty && traffic.up.isEmpty, "Missing counters never produce invented traffic")
+        let model = VPNModel(preview: true)
+        model.stage = .ready; model.isSetUp = true; model.connected = true; model.connectedSince = Date()
+        await model.disconnect()
+        check(!model.connected && model.connectionPhase == nil && !model.busy, "Fixture disconnect settles without invoking a real helper")
+        model.requestConnect()
+        check(model.pinRequest != nil && !model.connected, "Quick connect still requires the PIN")
+        model.cancelPin()
+    }
     private static func navigationClicks() async {
         let model = VPNModel(preview: true)
         model.stage = .ready; model.isSetUp = true
@@ -96,10 +117,14 @@ enum WindowLifecycleChecks {
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(nanoseconds: 200_000_000)
-        click(host, at: NSPoint(x: 140, y: 164))
+        click(host, at: NSPoint(x: 37, y: 67))
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        click(host, at: NSPoint(x: 140, y: 210))
         await settle { model.section == .ssh }
         check(model.section == .ssh, "Navigation responds to clicks away from its icon and text")
-        click(host, at: NSPoint(x: 140, y: 115))
+        click(host, at: NSPoint(x: 37, y: 67))
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        click(host, at: NSPoint(x: 140, y: 161))
         check(model.section == .connection, "Navigation accepts another click while the page is animating")
         let image = AnimatedImage.FillView(frame: NSRect(x: 0, y: 0, width: 44, height: 44))
         check(image.hitTest(NSPoint(x: 22, y: 22)) == nil, "Avatar artwork passes clicks to the account button")

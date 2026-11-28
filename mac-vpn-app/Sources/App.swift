@@ -281,11 +281,19 @@ struct MainView: View {
 struct SignedInView: View {
     @EnvironmentObject var model: VPNModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var navigationOpen = false
     var body: some View {
         VStack(spacing: 0) {
             if model.preview { AccessToolbar() }
-            HStack(spacing: 0) {
-                AccessRail()
+            HStack(spacing: 12) {
+                Button { withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) { navigationOpen.toggle() } } label: {
+                    Image(systemName: "line.3.horizontal").frame(width: 30, height: 30)
+                }.buttonStyle(.plain).accessibilityLabel("Open navigation").accessibilityIdentifier("access-menu")
+                Text("Secure Access Terminal").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted)
+                Spacer()
+                Text(model.connected ? "Connected" : "Not connected").font(Theme.font(10)).foregroundStyle(model.connected ? Theme.success : Theme.muted)
+            }.padding(.horizontal, 22).padding(.vertical, 8)
+            ZStack(alignment: .leading) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         notices
@@ -305,8 +313,15 @@ struct SignedInView: View {
                     .padding(.horizontal, 30).padding(.top, 28).padding(.bottom, 24)
                     .frame(maxWidth: 1040, alignment: .leading).frame(maxWidth: .infinity)
                 }
+                if navigationOpen {
+                    HStack(spacing: 0) {
+                        AccessRail().frame(maxHeight: .infinity)
+                        Color.black.opacity(0.12).contentShape(Rectangle()).onTapGesture { navigationOpen = false }
+                    }.transition(.move(edge: .leading).combined(with: .opacity))
+                }
             }
-        }
+        }.onChange(of: model.section) { _ in navigationOpen = false }
+            .onExitCommand { navigationOpen = false }
     }
 
     @ViewBuilder private var notices: some View {
@@ -549,7 +564,7 @@ struct MenuActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(Theme.font(12, .semibold))
-            .foregroundStyle(primary ? Color.white : Theme.text)
+            .foregroundStyle(primary ? Color(hex: 0x252629) : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 38)
             .padding(.horizontal, 12)
             .background(RoundedRectangle(cornerRadius: 10).fill(primary ? AnyShapeStyle(AccessDesign.fill) : AnyShapeStyle(Theme.surface)))
@@ -772,6 +787,9 @@ enum Snapshots {
             return true
         }
         m.connectedSince = connected ? Date().addingTimeInterval(-754) : nil
+        if connected {
+            for i in 0..<45 { m.traffic.accept("\(i * 2200 + i * i * 110) \(i * 1500 + i * i * 24)", at: Double(i * 2)) }
+        }
         m.serverReachable = connected ? true : nil
         m.ip = IPInfo(ip: connected ? "217.154.34.205" : "86.12.40.118", viaVpn: connected)
         m.deviceName = "Charlie’s MacBook Pro"
@@ -785,6 +803,10 @@ enum Snapshots {
         return m
     }
 
+    static func transitioning(_ title: String, connected: Bool) -> VPNModel {
+        let model = sample(connected: connected); model.busy = true; model.connectionPhase = title; return model
+    }
+
     static func askingForPin(_ m: VPNModel) -> VPNModel { m.pinRequest = VPNModel.PinRequest(); return m }
 
     static func render(to folder: URL) {
@@ -792,6 +814,8 @@ enum Snapshots {
         let pages: [(String, VPNModel, CGSize, Bool)] = [
             ("welcome", sample(stage: .signIn, setUp: false, connected: false), CGSize(width: 980, height: 660), false),
             ("connected", sample(), CGSize(width: 980, height: 680), false),
+            ("connecting", transitioning("Connecting", connected: false), CGSize(width: 980, height: 680), false),
+            ("disconnecting", transitioning("Disconnecting", connected: true), CGSize(width: 980, height: 680), false),
             ("connected-small", sample(), CGSize(width: 880, height: 620), false),
             ("ssh-small", sample(section: .ssh), CGSize(width: 880, height: 620), false),
             ("disconnected", sample(connected: false), CGSize(width: 980, height: 680), false),

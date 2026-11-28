@@ -146,7 +146,7 @@ async function openSSH(){
 function sshOpened(){toast('The SSH session is opening in its own window.',false);usernameDraft=null;}
 
 // ---------- Pages ----------
-function go(id){if(!['connection','ssh','profile','settings'].includes(id))return;if(page!==id){page=id;if(id==='profile')loadProfile();$('main').scrollTo(0,0);}render();if(id==='ssh'&&!current)requestAnimationFrame(()=>{if(!current)sshPassword.focus();});}
+function go(id){document.querySelector('.side').inert=true;document.body.classList.remove('navigation-open');$('workspace-menu').setAttribute('aria-expanded','false');if(!['connection','ssh','profile','settings'].includes(id))return;if(page!==id){page=id;if(id==='profile')loadProfile();$('main').scrollTo(0,0);}render();if(id==='ssh'&&!current)requestAnimationFrame(()=>{if(!current)sshPassword.focus();});}
 api.onGo(target=>{go(target.page);if(target.connect&&state?.vpn.ready&&!state.vpn.connected)askPin();});
 
 async function loadProfile(){if(profileLoading)return;profileLoading=true;drawProfile();const r=await act('profile');profileLoading=false;if(r)profile=r;drawProfile();render();}
@@ -194,10 +194,10 @@ function renderApp(v){
  if(page==='connection'){
   setText('today',new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));setText('greeting',greeting()+', '+first(v.user?.displayName));
   showIf('banner-outdated',v.outdated);showIf('banner-shared',v.shared);showIf('banner-unreachable',on&&v.reachable===false);
-  $('hero').classList.toggle('on',on);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
+  setText('connection-secondary',on?'Copy SSH':'Quick connect');$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',on&&!working);setText('connection-identity','Signed in as '+(v.user?.displayName||'HN Group staff'));drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
   $('hero').querySelector('.pill .dot').classList.toggle('on',on);setText('hero-pill',on?'Protected':'Not protected');
-  setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'You’re protected':'You’re not connected');
-  setText('hero-text',on?'All of this '+pc()+'’s internet traffic is encrypted and going through HN Group’s UK server.':'Connect to send this '+pc()+'’s internet traffic through HN Group’s private VPN. You’ll be asked for your PIN.');
+  setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'Protected':'Not protected');
+  setText('hero-text',on?'Connected to HN Group’s private network.':'Your private network, one connection away. Enter your PIN to connect.');
   showIf('hero-meta',on&&!!state.connectedAt);tick();
   const t=$('toggle');if(!t.classList.contains('working')){setText(t,on?'Disconnect':'Connect');t.disabled=working;}
   setText('tile-ip',v.publicIp||(on?'Checking…':'—'));note('tile-ip-note',on?(v.viaVpn?'HN Group VPN address':'Checking the route…'):'Connect to use the VPN address',on&&v.viaVpn?'good':'');
@@ -236,3 +236,16 @@ async function receive(incoming){state=incoming;const v=state.vpn;
  render();}
 api.subscribe(receive);
 api.state().then(s=>{if(!state)receive(s);});
+
+// The graph is a bounded window of actual interface counters supplied by the main process.
+function drawTraffic(traffic){
+ for(const direction of ['down','up']){
+  const samples=traffic?.[direction]||[],value=samples.at(-1);
+  setText('traffic-'+direction,value===undefined?'—':value>=1048576?(value/1048576).toFixed(1)+' MB/s':value>=1024?(value/1024).toFixed(1)+' KB/s':Math.round(value)+' B/s');
+  const maximum=Math.max(1024,...samples);
+  $('graph-'+direction).setAttribute('d',samples.length>1?samples.map((v,i)=>(i?'L':'M')+(i*240/(samples.length-1)).toFixed(2)+' '+(39-v/maximum*37).toFixed(2)).join(' '):'');
+ }
+}
+setInterval(()=>{if(state?.connectedAt)setText('session-time',Math.max(0,Math.floor((Date.now()-state.connectedAt)/60000))+':'+String(Math.max(0,Math.floor((Date.now()-state.connectedAt)/1000))%60).padStart(2,'0'));},1000);
+
+$('connection-secondary').addEventListener('click',async()=>{if(state?.vpn.connected){if(await act('copy-ssh'))toast('SSH command copied.',false);}else connectClicked();});
