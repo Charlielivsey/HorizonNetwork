@@ -62,6 +62,7 @@ struct AccessToolbar: View {
 }
 
 struct AccessRail: View {
+    var didNavigate: () -> Void = {}
     @EnvironmentObject var model: VPNModel
     @State private var account = false
     var body: some View {
@@ -91,7 +92,7 @@ struct AccessRail: View {
             .overlay(alignment: .trailing) { Rectangle().fill(Theme.border).frame(width: 1) }
     }
     private func nav(_ icon: String, _ label: String, _ section: VPNModel.Section) -> some View {
-        Button { model.show(section) } label: {
+        Button { didNavigate(); model.show(section) } label: {
             HStack(spacing: 11) {
                 Image(systemName: icon).font(.system(size: 16, weight: .medium)).frame(width: 20)
                 Text(label).font(Theme.font(11, .semibold))

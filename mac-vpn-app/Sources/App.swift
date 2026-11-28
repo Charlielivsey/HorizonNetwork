@@ -315,12 +315,12 @@ struct SignedInView: View {
                 }
                 if navigationOpen {
                     HStack(spacing: 0) {
-                        AccessRail().frame(maxHeight: .infinity)
+                        AccessRail(didNavigate: { navigationOpen = false }).frame(maxHeight: .infinity)
                         Color.black.opacity(0.12).contentShape(Rectangle()).onTapGesture { navigationOpen = false }
                     }.transition(.move(edge: .leading).combined(with: .opacity))
                 }
             }
-        }.onChange(of: model.section) { _ in navigationOpen = false }
+        }
             .onExitCommand { navigationOpen = false }
     }
 

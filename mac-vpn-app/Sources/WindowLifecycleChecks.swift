@@ -175,6 +175,13 @@ enum WindowLifecycleChecks {
     }
     private static func check(_ condition: Bool, _ message: String) {
         if !condition {
+            if let view = NSApp.keyWindow?.contentView,
+               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("mac-vpn-app/screenshots")
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("native-check-failure.png"))
+            }
             FileHandle.standardError.write(Data("Window lifecycle FAILED: \(message)\n".utf8))
             Darwin.exit(1)
         }
