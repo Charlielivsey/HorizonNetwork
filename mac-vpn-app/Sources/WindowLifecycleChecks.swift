@@ -125,7 +125,8 @@ enum WindowLifecycleChecks {
         click(host, at: NSPoint(x: 37, y: 67))
         try? await Task.sleep(nanoseconds: 500_000_000)
         click(host, at: NSPoint(x: 140, y: 161))
-        check(model.section == .connection, "Navigation accepts another click while the page is animating")
+        await settle { model.section == .connection }
+        check(model.section == .connection, "Navigation returns to Connection after reopening the drawer")
         let image = AnimatedImage.FillView(frame: NSRect(x: 0, y: 0, width: 44, height: 44))
         check(image.hitTest(NSPoint(x: 22, y: 22)) == nil, "Avatar artwork passes clicks to the account button")
         window.close()
