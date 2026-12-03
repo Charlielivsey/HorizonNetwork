@@ -33,8 +33,29 @@ struct AccessActionStyle: ButtonStyle {
             .shadow(color: primary && enabled ? Theme.purple.opacity(0.18) : .clear, radius: 8, y: 3)
             .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: 12))
-            .scaleEffect(configuration.isPressed && enabled && !reduceMotion ? 0.95 : 1)
-            .animation(reduceMotion ? nil : .interpolatingSpring(stiffness: 290, damping: 17), value: configuration.isPressed)
+            .modifier(SATHoverFeedback(corner: 12, pressed: configuration.isPressed))
+    }
+}
+
+/// Pointer feedback is visual only; hit areas and layout never move.
+struct SATHoverFeedback: ViewModifier {
+    var corner: CGFloat = 18
+    var lift: CGFloat = 2
+    var pressed = false
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content
+            .overlay(RoundedRectangle(cornerRadius: corner).fill(LinearGradient(colors: [.white.opacity(hovering && enabled ? 0.065 : 0), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
+            .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(Theme.accent.opacity(hovering && enabled ? 0.4 : 0), lineWidth: 1).allowsHitTesting(false))
+            .shadow(color: Theme.accent.opacity(hovering && enabled ? 0.12 : 0), radius: 12, y: 4)
+            .scaleEffect(reduceMotion || !enabled ? 1 : pressed ? 0.98 : hovering ? 1.012 : 1)
+            .offset(y: !reduceMotion && hovering && enabled && !pressed ? -lift : 0)
+            .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72), value: hovering)
+            .animation(reduceMotion ? nil : .spring(response: 0.2, dampingFraction: 0.75), value: pressed)
+            .onHover { hovering = $0 && enabled }
+            .onChange(of: enabled) { if !$0 { hovering = false } }
     }
 }
 
@@ -59,19 +80,13 @@ struct AccessToolbar: View {
 /// Navigation lives in the native titlebar; previews use these same controls.
 struct AccessTopNavigation: View {
     @EnvironmentObject var model: VPNModel
-    @State private var account = false
     var body: some View {
         HStack(spacing: 5) {
             nav("power", "Connection", .connection)
             nav("terminal", "Terminal", .ssh)
             nav("person.crop.circle", "Profile", .profile)
             nav("slider.horizontal.3", "Settings", .settings)
-            Button { account.toggle() } label: {
-                AvatarView(image: model.avatar, name: model.user?.displayName ?? "", size: 26)
-                    .frame(width: 30, height: 30).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Your account").accessibilityLabel("Your account")
-                .accessibilityIdentifier("access-account")
-                .popover(isPresented: $account) { WorkspaceAccountPanel(close: { account = false }).environmentObject(model) }
+
         }
     }
     private func nav(_ icon: String, _ title: String, _ section: VPNModel.Section) -> some View {
@@ -83,7 +98,7 @@ struct AccessTopNavigation: View {
                 .foregroundStyle(model.section == section ? Theme.accent : Theme.muted)
                 .background(RoundedRectangle(cornerRadius: 8).fill(model.section == section ? Theme.accentSoft : .clear))
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
+        }.buttonStyle(.plain).modifier(SATHoverFeedback(corner: 8, lift: 1)).help(title).accessibilityLabel(title)
             .accessibilityIdentifier("access-nav-\(section)")
             .background {
                 if CommandLine.arguments.contains("--test-window-lifecycle") {

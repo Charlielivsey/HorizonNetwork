@@ -68,6 +68,7 @@ struct AccessConnection: View {
                         }.padding(16).frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .leading)
                             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.surface))
                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
+            .modifier(SATHoverFeedback(corner: 18, lift: 1))
                     }
                     Text(model.user?.email ?? "").font(Theme.font(11)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -98,6 +99,12 @@ struct SATShield: View {
             Circle().fill(Theme.surface).frame(width: 106, height: 106)
                 .overlay(Circle().stroke(colour.opacity(connected ? 0.95 : 0.45), lineWidth: 3))
             if working {
+                Circle().stroke(colour.opacity(0.2), lineWidth: 2).frame(width: 136, height: 136)
+                    .scaleEffect(spinning && !reduceMotion ? 1.2 : 0.92).opacity(spinning && !reduceMotion ? 0.05 : 0.35)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 1.5).repeatForever(autoreverses: false), value: spinning)
+                Circle().trim(from: 0.55, to: 0.74).stroke(colour.opacity(0.45), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 118, height: 118).rotationEffect(.degrees(spinning && !reduceMotion ? -360 : 0))
+                    .animation(reduceMotion ? nil : .linear(duration: 2.1).repeatForever(autoreverses: false), value: spinning)
                 Circle().trim(from: 0.05, to: 0.30).stroke(colour, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .frame(width: 136, height: 136).rotationEffect(.degrees(spinning && !reduceMotion ? 360 : 0))
                     .animation(reduceMotion ? nil : .linear(duration: 1.4).repeatForever(autoreverses: false), value: spinning)
@@ -138,6 +145,7 @@ struct SATTrafficCard: View {
         }.padding(16).frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
+            .modifier(SATHoverFeedback(corner: 18, lift: 1))
     }
     private var rate: String {
         guard let value = samples.last else { return "—" }

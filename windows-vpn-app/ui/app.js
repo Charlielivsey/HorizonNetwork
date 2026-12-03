@@ -86,7 +86,7 @@ $('layer').querySelector('.scrim').addEventListener('click',()=>{if(current?.kin
 const pinInput=$('pin-input');
 // purpose.ssh = {username,password} when connecting to open SSH.
 function askPin(purpose={}){if(current?.kind==='pin'||queue.some(q=>q.kind==='pin'))return;openLayer({kind:'pin',...purpose});}
-function showPin(item){pinInput.value='';pinInput.disabled=false;item.checking=false;setText('pin-title',item.ssh?'PIN to connect and open SSH':'Connect securely');pinMessage('You’re asked every time you connect.');drawPin();focusPin();}
+function showPin(item){$('pin-boxes').classList.remove('accepted');pinInput.value='';pinInput.disabled=false;item.checking=false;setText('pin-title',item.ssh?'PIN to connect and open SSH':'Connect securely');pinMessage('You’re asked every time you connect.');drawPin();focusPin();}
 function focusPin(){pinInput.focus();requestAnimationFrame(()=>pinInput.focus());}
 function pinMessage(text,bad=false){const m=$('pin-message');setText(m,text);m.classList.toggle('bad',bad);}
 function drawPin(){const n=pinInput.value.length,checking=!!current?.checking;$$('#pin-boxes i').forEach((box,i)=>{box.classList.toggle('filled',i<n);box.classList.toggle('current',i===Math.min(n,5)&&!checking&&document.activeElement===pinInput);});$('pin-boxes').classList.toggle('checking',checking);}
@@ -99,8 +99,13 @@ async function submitPin(pin){
  const item=current;if(!item||item.kind!=='pin'||item.checking)return;
  item.checking=true;pinInput.disabled=true;$('pin-cancel').disabled=true;pinMessage(item.ssh?'Checking your PIN and connecting…':'Checking your PIN…');drawPin();
  let r;try{r=await api.action(item.ssh?'ssh-open':'connect',item.ssh?{...item.ssh,pin}:{pin});}catch(error){r={error:error.message||'The app could not check your PIN. Please try again.',pin:true};}
- item.checking=false;pinInput.disabled=false;$('pin-cancel').disabled=false;
  if(current!==item)return;
+ if(!r?.error){
+  $('pin-boxes').classList.add('accepted');pinMessage('PIN verified');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)await new Promise(resolve=>setTimeout(resolve,180));
+  if(current!==item)return;
+ }
+ item.checking=false;pinInput.disabled=false;$('pin-cancel').disabled=false;
  if(r?.error&&r.pin){
   // Wrong PIN: shake, clear and try again (the server locks after five wrong tries).
   pinInput.value='';pinMessage(r.error,true);drawPin();const boxes=$('pin-boxes');boxes.classList.remove('shake');void boxes.offsetWidth;boxes.classList.add('shake');focusPin();return;}
@@ -120,7 +125,7 @@ for(const b of $$('[data-action=set-up]'))b.addEventListener('click',e=>busy(e.c
 for(const b of $$('[data-open]'))b.addEventListener('click',()=>act('open',b.dataset.open));
 for(const b of $$('[data-go]'))b.addEventListener('click',()=>go(b.dataset.go));
 for(const b of $$('.nav'))b.addEventListener('click',()=>go(b.dataset.page));
-$('side-status').addEventListener('click',()=>go('connection'));$('side-user').addEventListener('click',()=>go('profile'));$('side-update').addEventListener('click',()=>go('settings'));
+$('side-status').addEventListener('click',()=>go('connection'));$('side-update').addEventListener('click',()=>go('settings'));
 const signOut=()=>confirmThen({title:'Sign out of HN Secure Access Terminal?',text:'Signing out disconnects and removes this '+pc()+' from the VPN. You can sign in and set it up again at any time.',confirm:'Sign out',danger:true,icon:'signout',tone:'danger'},()=>act('sign-out'));
 $('sign-out').addEventListener('click',signOut);$('setup-sign-out').addEventListener('click',signOut);
 $('remove').addEventListener('click',e=>{const b=e.currentTarget;confirmThen({title:'Remove this '+pc()+' from the HN VPN?',text:'It disconnects and this '+pc()+'’s VPN key is deleted. You can set it up again at any time.',confirm:'Remove this '+pc(),danger:true,icon:'trash',tone:'danger'},()=>busy(b,()=>act('remove')));});

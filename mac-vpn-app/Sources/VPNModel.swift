@@ -52,6 +52,7 @@ final class VPNModel: ObservableObject {
     @Published var pinRequest: PinRequest?
     @Published var pinError: String?
     @Published var pinBusy = false
+    @Published var pinAccepted = false
     /// Screenshots mode (--snapshot): sample data, no network, no keychain.
     let preview: Bool
     private var avatarTag: String?
@@ -143,7 +144,7 @@ final class VPNModel: ObservableObject {
     /// Signing out disconnects, removes this Mac from the VPN and forgets its key.
     func signOut() async {
         guard !busy else { return }
-        sessionEpoch += 1; statusEpoch += 1; pinRequest = nil; pinError = nil; pinBusy = false
+        sessionEpoch += 1; statusEpoch += 1; pinRequest = nil; pinError = nil; pinBusy = false; pinAccepted = false
         busy = true; defer { busy = false }
         if !preview, Paths.helperInstalled {
             let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "remove"])
@@ -330,20 +331,23 @@ final class VPNModel: ObservableObject {
         pinRequest = PinRequest(ssh: password)
     }
 
-    func cancelPin() { pinRequest = nil; pinError = nil }
+    func cancelPin() { pinRequest = nil; pinError = nil; pinAccepted = false }
 
     /// Checks the six-digit PIN with the server (it counts wrong tries and locks after five), then connects.
     func submitPin(_ pin: String) async {
         guard let request = pinRequest, !pinBusy else { return }
         guard pin.range(of: "^[0-9]{6}$", options: .regularExpression) != nil else { pinError = "Enter your six-digit PIN."; return }
         let epoch = sessionEpoch
-        pinError = nil; pinBusy = true
+        pinError = nil; pinBusy = true; pinAccepted = false
+        defer { if epoch == sessionEpoch { pinAccepted = false } }
         do {
             if !preview { _ = try await api.send("api/app/verify-pin", method: "POST", body: ["pin": pin], as: OKResponse.self) }
             guard epoch == sessionEpoch else { return }
-            pinBusy = false
             guard pinRequest == request else { return }
-            pinRequest = nil
+            pinAccepted = true
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { try? await Task.sleep(nanoseconds: 180_000_000) }
+            guard epoch == sessionEpoch, pinRequest == request else { return }
+            pinAccepted = false; pinBusy = false; pinRequest = nil
             await connect()
             if let password = request.ssh, connected { await openSSH(password: password) }
         } catch let e as APIError where e.status == 401 {

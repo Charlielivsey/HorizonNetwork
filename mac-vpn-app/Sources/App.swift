@@ -336,62 +336,6 @@ struct SignedInView: View {
     }
 }
 
-struct WorkspaceAccountPanel: View {
-    @EnvironmentObject var model: VPNModel
-    var close: () -> Void = {}
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 11) {
-                AvatarView(image: model.avatar, name: model.user?.displayName ?? "", size: 36)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(model.user?.displayName ?? "Your account").font(Theme.font(13, .bold))
-                    Text(model.user?.email ?? "").font(Theme.font(10)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer(minLength: 0)
-            }.padding(10).padding(.bottom, 6)
-            Rectangle().fill(Theme.border).frame(height: 1).padding(.horizontal, 10).padding(.bottom, 6)
-            WorkspaceAccountAction(icon: "person.crop.circle", title: "Profile") { close(); model.show(.profile) }
-            WorkspaceAccountAction(icon: "slider.horizontal.3", title: "Settings") { close(); model.show(.settings) }
-            WorkspaceAccountAction(icon: "person", title: "HN Account", external: true) {
-                close(); NSWorkspace.shared.open(URL(string: "https://accounts.hngroup.org.uk")!)
-            }
-            WorkspaceAccountAction(icon: "rectangle.portrait.and.arrow.right", title: "Sign out") {
-                close(); Task { await model.signOut() }
-            }.disabled(model.busy)
-            Rectangle().fill(Theme.border).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
-            WorkspaceAccountAction(icon: "square.grid.2x2", title: "All HN sites", external: true, small: true) {
-                close(); NSWorkspace.shared.open(URL(string: "https://sites.hngroup.org.uk")!)
-            }
-        }.padding(8).frame(width: 288).background(Theme.surface)
-    }
-}
-
-struct WorkspaceAccountAction: View {
-    let icon: String?
-    let title: String
-    var external = false
-    var small = false
-    let action: () -> Void
-    @State private var hover = false
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 11) {
-                if let icon = icon {
-                    Image(systemName: icon).font(.system(size: 16)).frame(width: 18).opacity(0.8)
-                }
-                Text(title).font(Theme.font(small ? 11 : 12, small ? .regular : .semibold))
-                Spacer()
-                if external { Image(systemName: "arrow.up.right").font(.system(size: 12)).opacity(0.65) }
-            }
-            .foregroundStyle(hover ? Theme.text : Theme.muted)
-            .padding(10).frame(minHeight: small ? 32 : 36)
-            .background(RoundedRectangle(cornerRadius: 9).fill(hover ? Theme.surface2 : Color.clear))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).onHover { hover = $0 }
-    }
-}
-
 // MARK: - Menu bar
 
 /// A stable menu-bar panel: switching views never changes the native window's size.
@@ -641,7 +585,11 @@ struct PinEntry: View {
     @Environment(\.isEnabled) private var enabled
     @Binding var code: String
     var compact = false
+    var checking = false
+    var accepted = false
     var submit: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var wave = false
     @FocusState private var focused: Bool
     var body: some View {
         ZStack {
@@ -657,14 +605,21 @@ struct PinEntry: View {
             HStack(spacing: 8) {
                 ForEach(0..<6, id: \.self) { i in
                     let filled = i < code.count
-                    RoundedRectangle(cornerRadius: 10).fill(Theme.background)
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(focused && i == min(code.count, 5) ? Theme.accent : Theme.border, lineWidth: 1))
-                        .overlay(Circle().fill(Theme.accent).frame(width: 7, height: 7).opacity(filled ? 1 : 0))
+                    RoundedRectangle(cornerRadius: 10).fill(accepted ? Theme.success.opacity(0.12) : filled ? Theme.accentSoft : Theme.background)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(accepted ? Theme.success : focused && i == min(code.count, 5) ? Theme.accent : filled ? Theme.accent.opacity(0.4) : Theme.border, lineWidth: 1))
+                        .overlay(Circle().fill(accepted ? Theme.success : Theme.accent).frame(width: 7, height: 7).opacity(filled ? 1 : 0).scaleEffect(filled ? 1 : 0.25))
                         .frame(width: compact ? 42 : 44, height: compact ? 46 : 48)
+                        .scaleEffect(!reduceMotion && accepted ? 1.04 : 1)
+                        .offset(y: !reduceMotion && checking && !accepted && wave ? -3 : 0)
+                        .opacity(checking && !accepted && wave && !reduceMotion ? 0.6 : 1)
+                        .animation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.55), value: filled)
+                        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.65).delay(Double(i) * 0.025), value: accepted)
+                        .animation(reduceMotion || !checking || accepted ? nil : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(i) * 0.07), value: wave)
                 }
             }.contentShape(Rectangle()).onTapGesture { focused = true }
         }
-        .onAppear { focused = true }
+        .onAppear { focused = true; wave = checking }
+        .onChange(of: checking) { wave = $0 }
         .onChange(of: enabled) { value in if value { focused = true } }
     }
 }
@@ -679,13 +634,13 @@ struct PinConfirmation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             Text("Enter your six-digit HN Group PIN.").font(Theme.font(11)).foregroundStyle(Theme.muted)
-            PinEntry(code: $code, compact: compact, submit: confirm).disabled(working)
+            PinEntry(code: $code, compact: compact, checking: working, accepted: model.pinAccepted, submit: confirm).disabled(working)
             if let message = model.pinError {
                 Text(message).font(Theme.font(10)).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 7) {
                     if working { ProgressView().controlSize(.small) }
-                    Text(working ? "Checking your PIN…" : "Checks automatically after the sixth digit.")
+                    Text(model.pinAccepted ? "PIN verified" : working ? "Checking your PIN…" : "Checks automatically after the sixth digit.")
                 }.font(Theme.font(10)).foregroundStyle(Theme.muted)
             }
             Button("Cancel") { code = ""; model.cancelPin() }
@@ -814,7 +769,6 @@ enum Snapshots {
             }
             shoot(AccessProfile(initialPanel: .sessions).environmentObject(sample()).padding(28).background(Theme.background).foregroundStyle(Theme.text), size: CGSize(width: 820, height: 520), dark: dark, to: folder.appendingPathComponent("profile-sessions-\(dark ? "dark" : "light").png"))
             shoot(AccessProfile(initialPanel: .activity).environmentObject(sample()).padding(28).background(Theme.background).foregroundStyle(Theme.text), size: CGSize(width: 820, height: 520), dark: dark, to: folder.appendingPathComponent("profile-activity-\(dark ? "dark" : "light").png"))
-            shoot(WorkspaceAccountPanel().environmentObject(sample()), size: CGSize(width: 288, height: 340), dark: dark, to: folder.appendingPathComponent("workspace-account-\(dark ? "dark" : "light").png"))
             let menuModel = sample()
             shoot(MenuView().environmentObject(menuModel), size: CGSize(width: MenuView.width, height: MenuView.height), dark: dark, to: folder.appendingPathComponent("menu-\(dark ? "dark" : "light").png"))
             shoot(MenuView(showSSH: true).environmentObject(sample()), size: CGSize(width: MenuView.width, height: MenuView.height), dark: dark, to: folder.appendingPathComponent("menu-ssh-\(dark ? "dark" : "light").png"))

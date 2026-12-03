@@ -10,3 +10,27 @@
 @media(max-width:960px){.titlebar .title-name{font-size:11px}.titlebar .side{max-width:none;left:52%}.titlebar .nav{padding:0 8px;font-size:10px}.titlebar .nav svg{width:12px}}
 @media(max-height:720px){.main{padding:16px 26px}.page[data-page-id=connection]{gap:12px}.power{width:108px!important;height:108px!important;flex-basis:108px!important}.hero,.hero.transitioning{gap:10px!important}.hero-text{gap:8px}.hero h2{font-size:28px!important}.traffic-card{height:76px;min-height:76px;padding:11px 14px}.traffic-card strong{font-size:20px}.profile-workspace{padding:20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Consistent pointer feedback without changing layout or hit areas. */
+@media(hover:hover){
+ .btn:not(:disabled):hover,.nav:hover{translate:0 -2px;box-shadow:0 5px 18px #c5a8f51c,inset 0 1px 0 #ffffff1a;filter:brightness(1.08)}
+ .btn.glass:not(:disabled):hover{border-color:#c5a8f573;background:linear-gradient(145deg,#ffffff0d,transparent),var(--surface)}
+ .traffic-card:hover,.profile-workspace .item:hover{border-color:#c5a8f54d;box-shadow:0 5px 18px #0000001f;translate:0 -1px}
+}
+.btn,.nav,.traffic-card,.profile-workspace .item{transition:translate .22s var(--spring),scale .2s var(--spring),border-color .2s,box-shadow .2s,filter .2s,background-color .2s}
+.btn:not(:disabled):active,.nav:active{translate:0 0;scale:.98;filter:brightness(.98)}
+.pin-boxes i.filled::after{animation:pin-dot-arrive .3s var(--spring) both}
+.pin-boxes i.current{box-shadow:0 0 0 3px #c5a8f510}
+.pin-boxes.accepted i{animation:pin-accepted .24s var(--spring) both;border-color:var(--success);background:var(--success-soft)}
+.pin-boxes.accepted i::after{background:var(--success)}
+.pin-boxes.accepted i:nth-child(2){animation-delay:.02s}.pin-boxes.accepted i:nth-child(3){animation-delay:.04s}.pin-boxes.accepted i:nth-child(4){animation-delay:.06s}.pin-boxes.accepted i:nth-child(5){animation-delay:.08s}.pin-boxes.accepted i:nth-child(6){animation-delay:.1s}
+@keyframes pin-dot-arrive{from{opacity:0;scale:.3;translate:0 4px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes pin-accepted{50%{translate:0 -3px;scale:1.04}to{translate:0 0;scale:1}}
+.power.busy::before,.power.busy::after{content:"";display:block;position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.power.busy::before{border:2px solid #c5a8f566;animation:connection-ripple 1.6s ease-out infinite}
+.power.busy::after{inset:7px;border:2px solid transparent;border-bottom-color:#c5a8f58c;border-left-color:#c5a8f526;animation:spin 2.1s linear infinite reverse}
+.power.busy .halo{border-top-color:var(--accent);box-shadow:0 0 20px #c5a8f514}
+.power.busy .core svg{animation:shield-breathe 1.4s ease-in-out infinite}
+@keyframes connection-ripple{from{scale:.9;opacity:.45}to{scale:1.24;opacity:0}}
+@keyframes shield-breathe{50%{scale:1.06;opacity:.65}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.btn:hover,.nav:hover,.traffic-card:hover,.profile-workspace .item:hover,.btn:active,.nav:active{translate:none!important;scale:1!important}.power.busy::before{display:none}}
