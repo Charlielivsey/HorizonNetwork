@@ -1,11 +1,11 @@
 {
- "tag": "secure-network-windows-v3.0.1-13",
- "version": "3.0.1",
- "build": 13,
- "publishedAt": "2026-11-28T19:05:13.095Z",
+ "tag": "secure-network-windows-v3.0.2-14",
+ "version": "3.0.2",
+ "build": 14,
+ "publishedAt": "2026-12-03T15:40:02.908Z",
  "asset": {
-  "name": "HN-Secure-Network-3.0.1-windows-x64.exe",
-  "size": 135637871,
-  "sha256": "274d383c03c3700c04e492d2688b1e70b4882494640c0820e772cdb2f3712dd6"
+  "name": "HN-Secure-Network-3.0.2-windows-x64.exe",
+  "size": 135640012,
+  "sha256": "45163379e8baf09d37facb0b335d0648cdf418800e43e857aa63a016f228a21a"
  }
 }
