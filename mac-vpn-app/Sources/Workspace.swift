@@ -59,6 +59,17 @@ struct SATHoverFeedback: ViewModifier {
     }
 }
 
+/// Native material supplies vibrancy; the layered tint gives the glass a soft edge.
+struct SATGlassBar: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    var body: some View {
+        Rectangle().fill(reduceTransparency ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Material.ultraThin))
+            .overlay(LinearGradient(colors: [Theme.accent.opacity(0.16), Color.white.opacity(0.045), Theme.accent.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(alignment: .top) { Color.white.opacity(0.17).frame(height: 0.5) }
+            .allowsHitTesting(false)
+    }
+}
+
 struct AccessToolbar: View {
     @EnvironmentObject var model: VPNModel
     var body: some View {
@@ -73,7 +84,7 @@ struct AccessToolbar: View {
         }
         .padding(.leading, 86).padding(.trailing, 22).frame(height: 44)
         .overlay { if model.stage == .ready { AccessTopNavigation() } }
-        .background(Theme.sidebar.opacity(0.6))
+        .background(SATGlassBar())
     }
 }
 
@@ -86,8 +97,12 @@ struct AccessTopNavigation: View {
             nav("terminal", "Terminal", .ssh)
             nav("person.crop.circle", "Profile", .profile)
             nav("slider.horizontal.3", "Settings", .settings)
-
         }
+        .padding(4)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14).fill(LinearGradient(colors: [Theme.accent.opacity(0.12), Color.white.opacity(0.035), .clear], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(LinearGradient(colors: [Color.white.opacity(0.25), Theme.accent.opacity(0.13), Color.white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)).allowsHitTesting(false))
+        .shadow(color: Color.black.opacity(0.14), radius: 10, y: 3)
     }
     private func nav(_ icon: String, _ title: String, _ section: VPNModel.Section) -> some View {
         Button { model.show(section) } label: {
@@ -96,7 +111,7 @@ struct AccessTopNavigation: View {
                 Text(title).font(Theme.font(10, .semibold)).lineLimit(1).fixedSize()
             }.padding(.horizontal, 8).frame(height: 30)
                 .foregroundStyle(model.section == section ? Theme.accent : Theme.muted)
-                .background(RoundedRectangle(cornerRadius: 8).fill(model.section == section ? Theme.accentSoft : .clear))
+                .background(RoundedRectangle(cornerRadius: 8).fill(model.section == section ? Theme.accent.opacity(0.22) : .clear))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).modifier(SATHoverFeedback(corner: 8, lift: 1)).help(title).accessibilityLabel(title)
             .accessibilityIdentifier("access-nav-\(section)")

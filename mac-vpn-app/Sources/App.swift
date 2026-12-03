@@ -116,12 +116,13 @@ struct MainWindowRegistration: NSViewRepresentable {
             super.viewDidMoveToWindow()
             // The lifecycle runner registers its own real AppKit window, avoiding races with
             // SwiftUI's automatically opened launch window on the shared Mac build host.
-            if !CommandLine.arguments.contains("--test-window-lifecycle"), let window = window {
+            if let window = window {
                 window.titleVisibility = .hidden
-                window.titlebarAppearsTransparent = true
+                window.titlebarAppearsTransparent = false
                 window.toolbarStyle = .unifiedCompact
                 window.backgroundColor = NSColor(Theme.background)
-                MainWindowPresence.shared.register(window)
+                window.toolbar?.showsBaselineSeparator = false
+                if !CommandLine.arguments.contains("--test-window-lifecycle") { MainWindowPresence.shared.register(window) }
             }
         }
     }
@@ -258,6 +259,8 @@ struct MainView: View {
         .background(MainWindowRegistration())
         .font(Theme.font(14))
         .foregroundStyle(Theme.text)
+        .toolbarBackground(.ultraThinMaterial, for: .windowToolbar)
+        .toolbarBackground(.visible, for: .windowToolbar)
         .toolbar {
             if !model.preview || CommandLine.arguments.contains("--test-window-lifecycle") {
                 ToolbarItem(placement: .navigation) {
