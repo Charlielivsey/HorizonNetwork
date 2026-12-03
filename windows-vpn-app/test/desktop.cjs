@@ -101,10 +101,10 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   await page.keyboard.press('Escape');await page.locator('#layer').waitFor({state:'hidden'});
   assert.equal(await test(()=>global.__secureNetworkTest.vpn().connected),false);
   await page.locator('#toggle').click();await typePin('246810');
-  await page.locator('#hero.transitioning').waitFor();assert.equal(await page.locator('#toggle').isVisible(),false,'transition cannot be submitted twice');await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'connecting.png')});
-  await page.locator('#hero-title',{hasText:'Protected'}).waitFor();await page.locator('#layer').waitFor({state:'hidden'});
+  await page.locator('#hero.transitioning').waitFor();assert.equal(await page.locator('#toggle').isDisabled(),true,'transition cannot be submitted twice');await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'connecting.png')});
+  await page.locator('#hero-title',{hasText:'Connected'}).waitFor();await page.locator('#layer').waitFor({state:'hidden'});
   assert.equal((await test(()=>global.__fixtureLog)).filter(x=>x.url==='/api/app/verify-pin').length,2,'every attempt is checked by the server');
-  await page.locator('.connection-details summary').click();await page.locator('#tile-ip',{hasText:'217.154.34.205'}).waitFor();await page.getByText('Reachable for SSH').waitFor();await page.locator('.connection-details summary').click();await page.waitForTimeout(600);await shot('connected');
+  await page.locator('#tile-ip',{hasText:'217.154.34.205'}).waitFor();await page.getByText('Reachable for SSH').waitFor();await page.waitForTimeout(600);await shot('connected');
   const state=await page.evaluate(()=>window.secureNetwork.state());
   assert.ok(!JSON.stringify(state).includes(token),'the VPN token never reaches the window');
   assert.deepEqual(Object.keys(await page.evaluate(()=>window.secureNetwork)).sort(),['action','onDialog','onGo','state','subscribe']);
@@ -153,14 +153,14 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   assert.ok((await test(()=>global.__secureNetworkTest.log.find(x=>x.install).install)).endsWith(RELEASE.file),'this platform’s own release');
   step('ssh while disconnected');
   // Disconnect, then SSH while disconnected asks for the PIN first and connects.
-  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero.transitioning').waitFor();await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'disconnecting.png')});await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
+  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero.transitioning').waitFor();await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+'disconnecting.png')});await page.locator('#hero-title',{hasText:'Disconnected'}).waitFor();
   await page.locator('[data-page=ssh]').click();await page.locator('#ssh-password').fill('server-pass-582');await page.locator('#ssh-open').click();
   await page.locator('#pin-title',{hasText:'connect and open SSH'}).waitFor();await typePin('246810');
   await page.waitForFunction(()=>window.secureNetwork.state().then(s=>s.vpn.connected&&s.ssh.opened===3));
   for(let i=0;i<100&&!String(await terminal(2)).includes('Welcome to the HN Group server');i++)await page.waitForTimeout(100);assert.match(await terminal(2),/Welcome to the HN Group server/);
   step('tray');
   // The tray's Connect opens the window on the PIN.
-  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero-title',{hasText:'Not protected'}).waitFor();
+  await page.locator('[data-page=connection]').click();await page.locator('#toggle',{hasText:'Disconnect'}).click();await page.locator('#hero-title',{hasText:'Disconnected'}).waitFor();
   await test(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('sn:go',{page:'connection',connect:true}));await page.locator('#pin').waitFor();await page.locator('#pin-cancel').click();await page.locator('#layer').waitFor({state:'hidden'});
   step('sign out');
   // Sign out (asked in the window first) removes this PC from the VPN.

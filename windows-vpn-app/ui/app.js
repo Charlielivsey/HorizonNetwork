@@ -3,7 +3,7 @@
 // main process sends, so nothing is redrawn while you type and animations only play when something changes.
 const api=window.secureNetwork;
 const $=id=>document.getElementById(id),$$=(selector,root=document)=>[...root.querySelectorAll(selector)];
-let state=null,view='',page='connection',profile=null,profileLoading=false,avatarTag=null,avatarData=null,lastError='',toastTimer=null,usernameDraft=null;
+let state=null,view='',page='connection',profile=null,profileLoading=false,avatarTag=null,avatarData=null,lastError='',toastTimer=null,usernameDraft=null,identityEpoch=0,identityKey=null,profileRequest=0;
 
 // ---------- Icons ----------
 const ICONS={
@@ -53,7 +53,7 @@ function showPlatform(){const p=state?.platform||'win32';if(p===platformShown)re
  for(const n of $$('[data-linux]')){if(n.dataset.windows===undefined)n.dataset.windows=n.textContent;setText(n,p==='linux'?n.dataset.linux:n.dataset.windows);}
  for(const n of $$('[data-linux-label]')){if(n.dataset.windowsLabel===undefined)n.dataset.windowsLabel=n.getAttribute('aria-label');n.setAttribute('aria-label',p==='linux'?n.dataset.linuxLabel:n.dataset.windowsLabel);}}
 function toast(message,bad=true){const t=$('toast');t.textContent=message;t.className='toast'+(bad?' bad':'');t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true;},7000);}
-async function act(name,data,{quiet=false}={}){const r=await api.action(name,data);if(r?.error){if(!quiet)toast(r.error);return null;}return r?.result??true;}
+async function act(name,data,{quiet=false}={}){let r;try{r=await api.action(name,data);}catch(error){if(!quiet)toast(error.message||'The app could not complete that action. Please try again.');return null;}if(r?.error){if(!quiet)toast(r.error);return null;}return r?.result??true;}
 // Buttons show a spinner while their action runs.
 async function busy(button,fn){if(!button||button.disabled)return;button.disabled=true;button.classList.add('working');try{return await fn();}finally{button.classList.remove('working');button.disabled=false;render();}}
 
@@ -94,11 +94,11 @@ pinInput.addEventListener('input',()=>{const digits=pinInput.value.replace(/\D/g
 pinInput.addEventListener('focus',drawPin);pinInput.addEventListener('blur',drawPin);
 $('pin-boxes').addEventListener('mousedown',e=>{e.preventDefault();focusPin();});
 $('pin-cancel').addEventListener('click',cancelPin);
-function cancelPin(){if(current?.kind!=='pin'||current.checking)return;current.ssh=null;next();}
+function cancelPin(){if(current?.kind!=='pin'||current.checking)return;current.ssh=null;pinInput.value='';next();}
 async function submitPin(pin){
  const item=current;if(!item||item.kind!=='pin'||item.checking)return;
  item.checking=true;pinInput.disabled=true;$('pin-cancel').disabled=true;pinMessage(item.ssh?'Checking your PIN and connecting…':'Checking your PIN…');drawPin();
- const r=await api.action(item.ssh?'ssh-open':'connect',item.ssh?{...item.ssh,pin}:{pin});
+ let r;try{r=await api.action(item.ssh?'ssh-open':'connect',item.ssh?{...item.ssh,pin}:{pin});}catch(error){r={error:error.message||'The app could not check your PIN. Please try again.',pin:true};}
  item.checking=false;pinInput.disabled=false;$('pin-cancel').disabled=false;
  if(current!==item)return;
  if(r?.error&&r.pin){
@@ -149,7 +149,7 @@ function sshOpened(){toast('The SSH session is opening in its own window.',false
 function go(id){if(!['connection','ssh','profile','settings'].includes(id))return;if(page!==id){page=id;if(id==='profile')loadProfile();$('main').scrollTo(0,0);}render();if(id==='ssh'&&!current)requestAnimationFrame(()=>{if(!current)sshPassword.focus();});}
 api.onGo(target=>{go(target.page);if(target.connect&&state?.vpn.ready&&!state.vpn.connected)askPin();});
 
-async function loadProfile(){if(profileLoading)return;profileLoading=true;drawProfile();const r=await act('profile');profileLoading=false;if(r)profile=r;drawProfile();render();}
+async function loadProfile(){if(profileLoading)return;const epoch=identityEpoch,request=++profileRequest;profileLoading=true;drawProfile();const r=await act('profile',undefined,{quiet:true});if(epoch!==identityEpoch||request!==profileRequest)return;profileLoading=false;if(r)profile=r;drawProfile();render();}
 function drawProfile(){
  const p=profile;showIf('profile-loading',!p);setText('profile-loading',profileLoading?'Loading your profile…':'Your profile couldn’t be loaded.');
  for(const id of['card-sessions','card-devices','card-activity'])showIf(id,!!p);if(!p)return;
@@ -192,14 +192,14 @@ function renderApp(v){
  showIf('side-update',['available','downloading','ready'].includes(u.status));setText($('side-update').querySelector('span'),u.status==='ready'?'Update ready to install':u.status==='downloading'?'Downloading update…':'Update available');
  const st=$('side-status');st.querySelector('.dot').classList.toggle('on',on);setText(st.querySelector('strong'),on?'Protected':'Not connected');setText(st.querySelector('small'),on?(v.publicIp||'Connected'):'Your own connection');
  if(page==='connection'){
-  setText('today',new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));setText('greeting',greeting()+', '+first(v.user?.displayName));
+  setText('today','Secure Access Terminal');setText('greeting','Your private connection');
   showIf('banner-outdated',v.outdated);showIf('banner-shared',v.shared);showIf('banner-unreachable',on&&v.reachable===false);
-  showIf('connection-secondary',on&&!working);$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',on&&!working);setText('connection-identity','Signed in as '+(v.user?.displayName||'HN Group staff'));drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
-  $('hero').querySelector('.pill .dot').classList.toggle('on',on);setText('hero-pill',on?'Protected':'Not protected');
-  setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'Protected':'Not protected');
-  setText('hero-text',on?'Connected to HN Group’s private network.':'Your private network, one connection away. Enter your PIN to connect.');
+  showIf('connection-secondary',on);$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',true);setText('session-time',state.connectedAt?duration(Date.now()-state.connectedAt):'—');$('traffic-cards').classList.toggle('pending',working);setText('connection-identity',v.user?.email||v.user?.displayName||'HN Group staff');drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
+  $('hero').querySelector('.pill .dot').classList.toggle('on',on);setText('hero-pill',working?'Updating connection':on?'Protected':'Not protected');
+  setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'Connected':'Disconnected');
+  setText('hero-text',on?'Your traffic is routed through the HN Group VPN.':'Connect securely with your six-digit account PIN.');
   showIf('hero-meta',on&&!!state.connectedAt);tick();
-  const t=$('toggle');if(!t.classList.contains('working')){setText(t,on?'Disconnect':'Connect');t.disabled=working;}
+  const t=$('toggle');if(!t.classList.contains('working')){setText(t,working?(v.busy==='disconnecting'?'Disconnecting…':'Connecting…'):on?'Disconnect':'Connect');t.disabled=working;}
   setText('tile-ip',v.publicIp||(on?'Checking…':'—'));note('tile-ip-note',on?(v.viaVpn?'HN Group VPN address':'Checking the route…'):'Connect to use the VPN address',on&&v.viaVpn?'good':'');
   setText('tile-place',on?'United Kingdom':'Your own connection');note('tile-place-note',on?'HN Group’s UK server':'Not through the VPN',on?'good':'');
   setText('tile-server',v.server);note('tile-server-note',on?(v.reachable?'Reachable for SSH':v.reachable===false?'Not answering':'Checking…'):'Connect to reach it',on?(v.reachable?'good':v.reachable===false?'bad':''):'');
@@ -228,11 +228,11 @@ function note(id,text,cls){const n=$(id);setText(n,text);n.className='note'+(cls
 function tick(){if(state?.connectedAt)setText('elapsed',duration(Date.now()-state.connectedAt));}
 setInterval(tick,1000);
 
-async function receive(incoming){state=incoming;const v=state.vpn;
+async function receive(incoming){state=incoming;const v=state.vpn,key=v.signedIn?(v.user?.email||'pending'):null;
+ if(key!==identityKey){identityKey=key;identityEpoch++;profileRequest++;profile=null;profileLoading=false;usernameDraft=null;sshPassword.value='';avatarTag=null;avatarData=null;lastError='';pinInput.value='';for(const item of queue.splice(0)){item.ssh=null;item.resolve?.('cancel');}if(current){const item=current;item.ssh=null;next();item.resolve?.('cancel');}drawProfile();}
  if(v.error&&v.error!==lastError&&stage()==='app')toast(v.error);lastError=v.error||'';
- if(state.avatarTag!==avatarTag){avatarTag=state.avatarTag;avatarData=null;if(avatarTag){const data=await act('avatar',undefined,{quiet:true});if(typeof data==='string'&&data.startsWith('data:image/'))avatarData=data;}}
- // A PIN left open is put away if the VPN came on another way or this computer can no longer connect.
- if(current?.kind==='pin'&&!current.checking&&!current.ssh&&(v.connected||!v.ready))next();
+ const tag=state.avatarTag;if(tag!==avatarTag){const epoch=identityEpoch;avatarTag=tag;avatarData=null;if(tag)act('avatar',undefined,{quiet:true}).then(data=>{if(epoch===identityEpoch&&tag===avatarTag&&typeof data==='string'&&data.startsWith('data:image/')){avatarData=data;render();}});}
+ if(current?.kind==='pin'&&!current.checking&&!current.ssh&&(v.connected||!v.ready)){pinInput.value='';next();}
  render();}
 api.subscribe(receive);
 api.state().then(s=>{if(!state)receive(s);});

@@ -27,6 +27,7 @@ final class VPNModel: ObservableObject {
     @Published var error: String?
     @Published var user: User?
     @Published var deviceName: String?
+    @Published var deviceAddress: String?
     @Published var isSetUp = false
     @Published var connected = false
     @Published var ip: IPInfo?
@@ -60,7 +61,10 @@ final class VPNModel: ObservableObject {
     private var timer: Timer?
     private var checkingStatus = false
     private var serverTask: Task<Shell.Result, Never>?
-    private var refreshing = false
+    private var refreshingEpoch: Int?
+    private var profileEpoch: Int?
+    private var sessionEpoch = 0
+    private var statusEpoch = 0
 
     init(preview: Bool = false) {
         self.preview = preview
@@ -88,6 +92,8 @@ final class VPNModel: ObservableObject {
     /// only it knows); after Auth, the browser opens hngroupvpn://signed-in?code=… and the app swaps
     /// the code and its secret for its own sign-in.
     func signIn() {
+        guard !busy else { return }
+        sessionEpoch += 1
         error = nil
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
@@ -100,20 +106,24 @@ final class VPNModel: ObservableObject {
         stage = .waiting
     }
 
-    func cancelSignIn() { Keychain.set("signInVerifier", nil); error = nil; stage = .signIn }
+    func cancelSignIn() { guard stage == .waiting else { return }; sessionEpoch += 1; Keychain.set("signInVerifier", nil); error = nil; stage = .signIn }
 
     /// Called with hngroupvpn://signed-in?code=… when Auth hands the sign-in back to the app.
     func completeSignIn(_ url: URL) async {
         guard url.scheme == "hngroupvpn", url.host == "signed-in",
               let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { return }
         guard let verifier = Keychain.get("signInVerifier") else { error = "That sign-in wasn’t started from this Mac. Please sign in again."; stage = .signIn; return }
+        guard stage == .waiting, !busy else { return }
+        let epoch = sessionEpoch
         error = nil; busy = true; defer { busy = false }
         do {
             let result = try await api.send("api/app/exchange", method: "POST", body: ["code": code, "verifier": verifier], as: SignInResult.self)
+            guard epoch == sessionEpoch else { return }
             Keychain.set("signInVerifier", nil)
             try await finishSignIn(result)
             NSApp.activate(ignoringOtherApps: true)
         } catch {
+            guard epoch == sessionEpoch else { return }
             Keychain.set("signInVerifier", nil)
             self.error = error.localizedDescription
             stage = .signIn
@@ -124,7 +134,7 @@ final class VPNModel: ObservableObject {
         guard let token = result.token else { throw APIError(message: "Sign-in didn’t complete. Please try again.", status: 0) }
         api.token = token
         Keychain.set("token", token)
-        user = result.user
+        user = result.user; profile = nil; devices = []; avatar = nil; avatarTag = nil; section = .connection
         await loadAvatar(result.user)
         stage = .ready
         await refresh()
@@ -132,14 +142,20 @@ final class VPNModel: ObservableObject {
 
     /// Signing out disconnects, removes this Mac from the VPN and forgets its key.
     func signOut() async {
+        guard !busy else { return }
+        sessionEpoch += 1; statusEpoch += 1; pinRequest = nil; pinError = nil; pinBusy = false
         busy = true; defer { busy = false }
-        if Paths.helperInstalled { _ = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "remove"]) }
+        if !preview, Paths.helperInstalled {
+            let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "remove"])
+            guard result.status == 0 else { error = "Couldn’t disconnect and remove this Mac. " + lastLine(result.output); return }
+        }
         if let device = Keychain.get("deviceId") {
             _ = try? await api.send("api/devices/" + device, method: "DELETE", as: OKResponse.self)
         }
         _ = try? await api.send("api/sign-out", method: "POST", body: [:], as: OKResponse.self)
         for key in ["token", "deviceId", "privateKey", "configVersion"] { Keychain.set(key, nil) }
         api.token = nil; user = nil; isSetUp = false; deviceName = nil; connected = false; ip = nil
+        connectedSince = nil; serverReachable = nil; deviceAddress = nil; stopTraffic(); traffic = SATTraffic()
         avatar = nil; avatarTag = nil; profile = nil; devices = []; update = nil; updateState = .idle; section = .connection
         stage = .signIn
     }
@@ -147,17 +163,20 @@ final class VPNModel: ObservableObject {
     // MARK: Status
 
     func refresh() async {
-        guard !refreshing else { return }
-        refreshing = true; defer { refreshing = false }
+        let epoch = sessionEpoch
+        guard refreshingEpoch != epoch, api.token != nil else { return }
+        refreshingEpoch = epoch; defer { if refreshingEpoch == epoch { refreshingEpoch = nil } }
         do {
             let me = try await api.send("api/me", as: Me.self)
+            guard epoch == sessionEpoch else { return }
             user = me.user
             devices = me.devices
             await loadAvatar(me.user)
+            guard epoch == sessionEpoch else { return }
             if let release = me.macApp { noteRelease(release) }
             let deviceId = Keychain.get("deviceId")
             let device = me.devices.first { $0.id == deviceId }
-            deviceName = device?.name
+            deviceName = device?.name; deviceAddress = device?.address
             if device == nil, deviceId != nil {
                 // Removed on the website or by an administrator: this Mac needs setting up again.
                 Keychain.set("deviceId", nil); Keychain.set("privateKey", nil)
@@ -170,14 +189,17 @@ final class VPNModel: ObservableObject {
             await checkStatus()
             if Date().timeIntervalSince(lastUpdateCheck) > 6 * 3600 { await checkForUpdate(quietly: true) }
         } catch let e as APIError where e.status == 401 {
-            Keychain.set("token", nil); api.token = nil; stage = .signIn
+            guard epoch == sessionEpoch else { return }
+            Keychain.set("token", nil); api.token = nil; user = nil; profile = nil; devices = []; avatar = nil; avatarTag = nil; pinRequest = nil; stage = .signIn
             error = "Your sign-in has expired. Please sign in again."
-        } catch { self.error = error.localizedDescription }
+        } catch { if epoch == sessionEpoch { self.error = error.localizedDescription } }
     }
 
     /// Poll only the local interface here. Optional network diagnostics must never hold a button busy.
     func checkStatus(force: Bool = false) async {
         guard force || (!checkingStatus && !busy) else { return }
+        statusEpoch += 1
+        let sequence = statusEpoch, epoch = sessionEpoch
         checkingStatus = true; defer { checkingStatus = false }
         guard Paths.helperInstalled else {
             if connected { connected = false; connectedSince = nil }
@@ -185,7 +207,8 @@ final class VPNModel: ObservableObject {
             return
         }
         let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "status"])
-        guard force || !busy else { return }
+        guard sequence == statusEpoch, epoch == sessionEpoch, force || !busy else { return }
+        guard result.status == 0 else { serverReachable = nil; error = "Couldn’t check the local VPN connection. " + lastLine(result.output); return }
         let now = result.output.trimmingCharacters(in: .whitespacesAndNewlines) == "up"
         if now != connected {
             connected = now
@@ -238,23 +261,26 @@ final class VPNModel: ObservableObject {
     func setUp() async {
         guard !busy else { return }
         guard Paths.wireGuardInstalled else { error = "Install the WireGuard tools first."; return }
+        if Keychain.get("deviceId") != nil, Keychain.get("privateKey") != nil { await reconfigure(); return }
         error = nil; busy = true; defer { busy = false }
+        var createdID: String?
         do {
             let key = Keychain.get("privateKey").flatMap { DeviceKey(base64: $0) } ?? DeviceKey()
             let name = Host.current().localizedName ?? "Mac"
-            if let old = Keychain.get("deviceId") {
-                _ = try? await api.send("api/devices/" + old, method: "DELETE", as: OKResponse.self)
-            }
             let created = try await api.send("api/devices", method: "POST", body: ["name": name, "publicKey": key.publicBase64], as: NewDevice.self)
+            createdID = created.device.id
             let config = created.connection.config.replacingOccurrences(of: "<this device’s private key>", with: key.privateBase64)
             try await install(config: config)
             Keychain.set("privateKey", key.privateBase64)
             Keychain.set("deviceId", created.device.id)
             Keychain.set("configVersion", VPNModel.configVersion)
             needsReconfigure = false
-            deviceName = created.device.name
+            deviceName = created.device.name; deviceAddress = created.device.address
             isSetUp = true
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            if let id = createdID { _ = try? await api.send("api/devices/" + id, method: "DELETE", as: OKResponse.self) }
+            self.error = error.localizedDescription
+        }
     }
 
     private func install(config: String) async throws {
@@ -304,22 +330,27 @@ final class VPNModel: ObservableObject {
     func submitPin(_ pin: String) async {
         guard let request = pinRequest, !pinBusy else { return }
         guard pin.range(of: "^[0-9]{6}$", options: .regularExpression) != nil else { pinError = "Enter your six-digit PIN."; return }
+        let epoch = sessionEpoch
         pinError = nil; pinBusy = true
         do {
             if !preview { _ = try await api.send("api/app/verify-pin", method: "POST", body: ["pin": pin], as: OKResponse.self) }
+            guard epoch == sessionEpoch else { return }
             pinBusy = false
             guard pinRequest == request else { return }
             pinRequest = nil
             await connect()
             if let password = request.ssh, connected { await openSSH(password: password) }
         } catch let e as APIError where e.status == 401 {
+            guard epoch == sessionEpoch else { return }
             pinBusy = false; pinRequest = nil
             Keychain.set("token", nil); api.token = nil; stage = .signIn
             error = "Your sign-in has expired. Please sign in again."
         } catch let e as APIError where e.status == 404 {
+            guard epoch == sessionEpoch else { return }
             pinBusy = false
             pinError = "The VPN server needs its latest update before it can check PINs. Please try again later."
         } catch {
+            guard epoch == sessionEpoch else { return }
             pinBusy = false
             pinError = error.localizedDescription
         }
@@ -328,6 +359,7 @@ final class VPNModel: ObservableObject {
     /// Only after the PIN has been checked (see submitPin).
     private func connect() async {
         guard !busy else { return }
+        statusEpoch += 1
         error = nil; busy = true; connectionPhase = "Connecting"
         defer { busy = false; connectionPhase = nil }
         // Native UI checks must never execute a real helper or alter the CI host's network.
@@ -346,6 +378,7 @@ final class VPNModel: ObservableObject {
 
     func disconnect() async {
         guard !busy else { return }
+        statusEpoch += 1
         error = nil; busy = true; connectionPhase = "Disconnecting"
         defer { busy = false; connectionPhase = nil }
         if preview { connected = false; connectedSince = nil; return }
@@ -384,18 +417,24 @@ final class VPNModel: ObservableObject {
         guard let user = user else { return }
         guard let tag = user.avatar else { avatar = nil; avatarTag = nil; return }
         if tag == avatarTag, avatar != nil { return }
-        if let data = await api.data("api/avatar"), let image = NSImage(data: data) { avatar = image; avatarTag = tag }
+        let epoch = sessionEpoch
+        if let data = await api.data("api/avatar"), let image = NSImage(data: data), epoch == sessionEpoch, self.user?.avatar == tag { avatar = image; avatarTag = tag }
     }
 
     func loadProfile() async {
+        let epoch = sessionEpoch
+        guard profileEpoch != epoch else { return }
+        profileEpoch = epoch; defer { if profileEpoch == epoch { profileEpoch = nil } }
         do {
             let p = try await api.send("api/profile", as: Profile.self)
+            guard epoch == sessionEpoch else { return }
             profile = p; user = p.user; devices = p.devices
             await loadAvatar(p.user)
         } catch let e as APIError where e.status == 401 {
-            Keychain.set("token", nil); api.token = nil; stage = .signIn
+            guard epoch == sessionEpoch else { return }
+            Keychain.set("token", nil); api.token = nil; user = nil; profile = nil; devices = []; avatar = nil; avatarTag = nil; pinRequest = nil; stage = .signIn
             error = "Your sign-in has expired. Please sign in again."
-        } catch { self.error = error.localizedDescription }
+        } catch { if epoch == sessionEpoch { self.error = error.localizedDescription } }
     }
 
     func endSignIn(_ entry: SignInEntry) async {

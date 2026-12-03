@@ -9,7 +9,7 @@
 // is stored here. Every connection asks for the HN account's six-digit PIN first, checked by the server.
 const{app,BrowserWindow,Tray,Menu,ipcMain,shell,safeStorage,nativeImage,nativeTheme,Notification,clipboard}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{spawn,execFile}=require('node:child_process');
-const{VPN,controllerFor,FakeController,ORIGIN:VPN_ORIGIN,SERVER}=require('./vpn.cjs');
+const{VPN,controllerFor,FakeController,ORIGIN:VPN_ORIGIN,SERVER}=require('./session-lifecycle.cjs');
 const{Vault}=require('./vault.cjs');
 const{Updates}=require('./updates.cjs');
 const{TrafficMonitor}=require('./traffic.cjs');
@@ -201,7 +201,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'copy-ssh':if(!vpn.connected)throw Error('Connect first.');clipboard.writeText('ssh '+terminals.snapshot().username+'@'+SERVER);break;
  case'refresh':await vpn.poll();break;
  case'remove':await vpn.remove();break;
- case'sign-out':if(vpn.ready)await vpn.remove().catch(()=>{});await vpn.signOut();avatar={tag:null,data:null};break;
+ case'sign-out':if(vpn.ready)await vpn.remove();await vpn.signOut();avatar={tag:null,data:null};break;
  case'profile':result=await vpn.call('api/profile');break;
  case'avatar':result=await profilePicture();break;
  case'end-session':if(!/^[a-f0-9]{16}$/.test(String(data)))throw Error('That sign-in can’t be found.');await vpn.call('api/sessions/'+data,{method:'DELETE'});break;
