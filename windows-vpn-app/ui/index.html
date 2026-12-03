@@ -90,24 +90,18 @@
     <div class="banner warn" id="banner-shared" hidden><svg data-icon="user"></svg><div class="grow"><strong data-linux="This computer is set up for another HN account">This PC is set up for another HN account</strong><p>Set it up for your account to see its details here.</p></div><button class="btn small" data-action="set-up">Set up</button></div>
     <div class="connection-workbench">
     <div class="hero" id="hero">
+     <button class="power" id="power" aria-label="Connect"><span class="halo"></span><span class="ring"></span><span class="core"><svg data-icon="shield"></svg></span></button>
      <div class="hero-text">
-      <div class="status-heading"><button class="power" id="power" aria-label="Connect"><span class="halo"></span><span class="ring"></span><span class="core"><svg data-icon="shield"></svg></span></button><div>
       <span class="pill"><i class="dot"></i><span id="hero-pill">Disconnected</span></span>
       <h2 id="hero-title">Disconnected</h2>
       <p class="location-pill"><svg data-icon="server"></svg>United Kingdom · HN Group</p>
-      </div></div>
       <p id="hero-text">Connect to send this PC’s internet traffic through HN Group’s private VPN. You’ll be asked for your PIN.</p>
       <div id="connection-progress" hidden role="status"><div class="connection-track"><i></i></div><p id="connection-step">Starting your secure connection</p></div>
       <p class="meta" id="hero-meta" hidden><svg data-icon="clock"></svg>Connected for <span id="elapsed">0:00</span></p>
       <div class="row"><button class="btn primary" id="toggle">Connect</button><button class="btn glass" id="connection-secondary" hidden>Copy SSH</button></div>
      </div>
     </div>
-    <aside class="connection-details" aria-label="Connection details"><div class="detail-heading"><h2>Connection details</h2><p>Your device and private network route.</p></div><div class="tiles">
-     <div class="tile"><span class="icon"><svg data-icon="globe"></svg></span><div><small>Your traffic appears as</small><strong id="tile-ip">—</strong><span class="note" id="tile-ip-note">Connect to use the VPN address</span></div></div>
-     <div class="tile"><span class="icon"><svg data-icon="pin"></svg></span><div><small>Location</small><strong id="tile-place">Your own connection</strong><span class="note" id="tile-place-note">Not through the VPN</span></div></div>
-     <div class="tile"><span class="icon"><svg data-icon="server"></svg></span><div><small>HN Group server</small><strong id="tile-server">10.88.0.1</strong><span class="note" id="tile-server-note">Connect to reach it</span></div></div>
-     <div class="tile"><span class="icon"><svg data-icon="laptop"></svg></span><div><small data-linux="This computer">This PC</small><strong id="tile-pc">—</strong><span class="note" id="tile-pc-note">Its key never leaves this PC</span></div></div>
-    </div></aside>
+
     </div>
     <div class="traffic-cards" id="traffic-cards" hidden><div class="traffic-card"><small>↓ Down</small><strong id="traffic-down">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-down"/></svg></div><div class="traffic-card"><small>↑ Up</small><strong id="traffic-up">—</strong><svg viewBox="0 0 240 40" aria-hidden="true"><path id="graph-up"/></svg></div><div class="traffic-card"><small>Session</small><strong id="session-time">0:00</strong><small>WireGuard</small></div></div>
     <p class="connection-identity" id="connection-identity"></p>
@@ -138,17 +132,24 @@
 
    <!-- Profile -->
    <section class="page" data-page-id="profile" hidden>
-    <div class="profile-top"><div class="cover"></div><div class="who"><span class="avatar" data-avatar></span><div><h1 data-name></h1><p class="muted" data-email></p><div class="row"><span class="tag accent" id="profile-admin" hidden>VPN administrator</span><span class="tag good" id="profile-devices"></span></div></div></div></div>
-    <p class="muted small">Your name and photo come from your HN Group staff profile. Change them in HN Account, the staff portal or HN Browser.</p>
+    <div class="profile-workspace"><div class="profile-top"><div class="who"><span class="avatar" data-avatar></span><div><h1 data-name></h1><p class="muted" data-email></p><div class="row"><span class="tag accent" id="profile-admin" hidden>VPN administrator</span><span class="tag good" id="profile-devices"></span></div></div></div></div>
+    <p class="muted small">Your name and photo follow your current HN account profile.</p>
     <p class="empty card" id="profile-loading">Loading your profile…</p>
     <div class="card" id="card-sessions" hidden><h2><svg data-icon="key"></svg>Where you’re signed in</h2><div class="list" id="sessions"></div></div>
     <div class="card" id="card-devices" hidden><div class="head"><h2><svg data-icon="devices"></svg>Your devices</h2><button class="btn ghost small" data-open="devices">Manage on the web</button></div><div class="list" id="devices"></div></div>
     <div class="card" id="card-activity" hidden><h2><svg data-icon="history"></svg>Recent activity</h2><div class="timeline" id="activity"></div></div>
+    </div>
    </section>
 
    <!-- Settings -->
    <section class="page" data-page-id="settings" hidden>
     <header><p class="eyebrow">Settings</p><h1>Settings</h1></header>
+    <aside id="settings-connection-details" class="connection-details" aria-label="Connection details"><div class="detail-heading"><h2>Connection details</h2><p>Your device and private network route.</p></div><div class="tiles">
+     <div class="tile"><span class="icon"><svg data-icon="globe"></svg></span><div><small>Your traffic appears as</small><strong id="tile-ip">—</strong><span class="note" id="tile-ip-note">Connect to use the VPN address</span></div></div>
+     <div class="tile"><span class="icon"><svg data-icon="pin"></svg></span><div><small>Location</small><strong id="tile-place">Your own connection</strong><span class="note" id="tile-place-note">Not through the VPN</span></div></div>
+     <div class="tile"><span class="icon"><svg data-icon="server"></svg></span><div><small>HN Group server</small><strong id="tile-server">10.88.0.1</strong><span class="note" id="tile-server-note">Connect to reach it</span></div></div>
+     <div class="tile"><span class="icon"><svg data-icon="laptop"></svg></span><div><small data-linux="This computer">This PC</small><strong id="tile-pc">—</strong><span class="note" id="tile-pc-note">Its key never leaves this PC</span></div></div>
+    </div></aside>
     <div class="card">
      <div class="head"><div><h2>HN Secure Access Terminal</h2><p class="muted small" id="version"></p></div><button class="btn small" id="update-button">Check for updates</button></div>
      <p class="small muted" id="update-text" hidden></p>
@@ -191,9 +192,7 @@
   <div class="sheet-actions" id="dialog-buttons"></div>
  </div>
  <div class="sheet pin" id="pin" role="dialog" aria-modal="true" aria-labelledby="pin-title" hidden>
-  <span class="avatar large" data-avatar></span>
-  <h2 id="pin-title">Enter your PIN to connect</h2>
-  <p class="muted">Your six-digit HN Group PIN, <span data-first></span>.</p>
+  <div class="pin-person"><span class="avatar large" data-avatar></span><div><h2 id="pin-title">Connect securely</h2><p class="muted"><span data-name></span><span class="pin-account" data-email></span></p></div></div>
   <label class="pin-boxes" for="pin-input" id="pin-boxes"><i></i><i></i><i></i><i></i><i></i><i></i>
    <input id="pin-input" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Six-digit PIN"></label>
   <p class="pin-message" id="pin-message" aria-live="polite">You’re asked every time you connect.</p>

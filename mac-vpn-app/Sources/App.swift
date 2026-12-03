@@ -262,15 +262,16 @@ struct MainView: View {
             if !model.preview || CommandLine.arguments.contains("--test-window-lifecycle") {
                 ToolbarItem(placement: .navigation) {
                     HStack(spacing: 15) {
-                        HNWordmark(height: 22)
-                        Rectangle().fill(Theme.border).frame(width: 1, height: 20)
+                        AppMark(size: 20)
                         Text("Secure Access Terminal").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
                     }.padding(.leading, 8)
+                }
+                ToolbarItem(placement: .principal) {
+                    if model.stage == .ready { AccessTopNavigation() }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     if model.stage == .ready {
                         HStack(spacing: 8) {
-                            AccessTopNavigation()
                             Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                                 .help("Refresh connection and account")
                         }

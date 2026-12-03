@@ -41,20 +41,18 @@ struct AccessActionStyle: ButtonStyle {
 struct AccessToolbar: View {
     @EnvironmentObject var model: VPNModel
     var body: some View {
-        HStack(spacing: 16) {
-            HNWordmark(height: 23)
-            Rectangle().fill(Theme.border).frame(width: 1, height: 22)
-            Text("Secure Access Terminal").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
+        HStack(spacing: 10) {
+            AppMark(size: 20)
+            Text("Secure Access Terminal").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
             Spacer()
             if model.stage == .ready {
-                AccessTopNavigation()
                 Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise").frame(width: 28, height: 28) }
                     .buttonStyle(.plain).foregroundStyle(Theme.muted).help("Refresh connection and account")
             }
         }
         .padding(.leading, 86).padding(.trailing, 22).frame(height: 44)
+        .overlay { if model.stage == .ready { AccessTopNavigation() } }
         .background(Theme.sidebar.opacity(0.6))
-        .overlay(alignment: .bottom) { Rectangle().fill(AccessDesign.line).frame(height: 1) }
     }
 }
 
@@ -318,12 +316,32 @@ struct AccessProfile: View {
 
 struct AccessSettings: View {
     @EnvironmentObject var model: VPNModel
+    private func connectionDetail(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(Theme.font(10)).foregroundStyle(Theme.muted)
+            Text(value).font(Theme.font(12, .medium)).textSelection(.enabled)
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Make it yours.").font(Theme.font(23, .bold)).tracking(-0.6)
                 Text("A few preferences. Everything in one place.").font(Theme.font(12)).foregroundStyle(Theme.muted)
             }
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Connection details").font(Theme.font(15, .semibold))
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        connectionDetail("This Mac", model.deviceName ?? "Registered device")
+                        connectionDetail("Private address", model.deviceAddress ?? "—")
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 14) {
+                        connectionDetail("Network access", model.connected ? (model.serverReachable == true ? "Reachable" : model.serverReachable == false ? "Unreachable" : "Checking…") : "Disconnected")
+                        connectionDetail("Connection", "WireGuard · HN Group")
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.padding(22).background(RoundedRectangle(cornerRadius: 20).fill(Theme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(AccessDesign.line))
             VStack(spacing: 0) {
                 HStack(spacing: 15) {
                     AppMark(size: 44)

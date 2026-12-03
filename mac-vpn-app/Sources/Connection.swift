@@ -29,55 +29,31 @@ struct AccessConnection: View {
         Group {
             if !model.isSetUp || !model.wireGuardInstalled { AccessSetup() }
             else {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("SECURE ACCESS TERMINAL").font(Theme.font(10, .semibold)).tracking(1.5).foregroundStyle(Theme.accent)
-                        Text("Your private connection").font(Theme.font(27, .bold)).tracking(-0.7)
-                    }
-                    HStack(alignment: .top, spacing: 18) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack(spacing: 14) {
-                                SATShield(connected: model.connected, working: transitioning)
-                                    .scaleEffect(0.60).frame(width: 88, height: 88)
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(model.connectionPhase ?? (model.connected ? "Connected" : "Disconnected"))
-                                        .font(Theme.font(28, .bold)).tracking(-0.8)
-                                        .accessibilityIdentifier("connection-state")
-                                    Text("United Kingdom · HN Group").font(Theme.font(12)).foregroundStyle(Theme.muted)
-                                }
-                            }
-                            Text(model.connected ? "Your Mac is connected to HN Group’s private network." : "Connect securely using your six-digit PIN.")
-                                .font(Theme.font(12)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading)
-                            HStack(spacing: 10) {
-                                Button { Task { await model.toggle() } } label: {
-                                    Label(transitioning ? (model.connected ? "Disconnecting…" : "Connecting…") : (model.connected ? "Disconnect" : "Connect"), systemImage: "power")
-                                        .frame(maxWidth: .infinity, minHeight: 12)
-                                }.buttonStyle(AccessActionStyle(primary: !model.connected, wide: true))
-                                if model.connected {
-                                    Button {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString("ssh \(model.sshUser)@\(VPNModel.serverAddress)", forType: .string)
-                                        copied = true
-                                    } label: {
-                                        Label(copied ? "Copied" : "Copy SSH", systemImage: "doc.on.doc")
-                                    }.buttonStyle(AccessActionStyle(primary: false, wide: true))
-                                }
-                            }.disabled(model.busy || model.sshBusy || model.pinRequest != nil || transitioning)
-                            ProgressView().progressViewStyle(.linear).tint(Theme.accent)
-                                .opacity(transitioning ? 1 : 0).accessibilityHidden(!transitioning).frame(height: 12)
-                        }.padding(22).frame(maxWidth: .infinity, minHeight: 270, alignment: .topLeading)
-                            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.border))
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text("Connection details").font(Theme.font(15, .semibold))
-                            detail("This Mac", model.deviceName ?? "Registered device")
-                            detail("Private address", model.deviceAddress ?? "—")
-                            detail("Network access", model.connected ? (model.serverReachable == true ? "Reachable" : model.serverReachable == false ? "Unreachable" : "Checking…") : "Disconnected")
-                            detail("Connection", "WireGuard · HN Group")
-                        }.padding(22).frame(maxWidth: .infinity, minHeight: 270, alignment: .topLeading)
-                            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.surface))
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.border))
-                    }
+                VStack(spacing: 16) {
+                    SATShield(connected: model.connected, working: transitioning)
+                        .scaleEffect(0.72).frame(width: 112, height: 112)
+                    Text(model.connectionPhase ?? (model.connected ? "Connected" : "Disconnected"))
+                        .font(Theme.font(30, .bold)).tracking(-0.8)
+                        .accessibilityIdentifier("connection-state")
+                    Text("United Kingdom · HN Group").font(Theme.font(12)).foregroundStyle(Theme.muted)
+                    Text(model.connected ? "Your Mac is connected to HN Group’s private network." : "Connect securely using your six-digit PIN.")
+                        .font(Theme.font(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    HStack(spacing: 10) {
+                        Button { Task { await model.toggle() } } label: {
+                            Label(transitioning ? (model.connected ? "Disconnecting…" : "Connecting…") : (model.connected ? "Disconnect" : "Connect"), systemImage: "power")
+                                .frame(maxWidth: .infinity, minHeight: 12)
+                        }.buttonStyle(AccessActionStyle(primary: !model.connected, wide: true))
+                        if model.connected {
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString("ssh \(model.sshUser)@\(VPNModel.serverAddress)", forType: .string)
+                                copied = true
+                            } label: { Label(copied ? "Copied" : "Copy SSH", systemImage: "doc.on.doc") }
+                                .buttonStyle(AccessActionStyle(primary: false, wide: true))
+                        }
+                    }.frame(maxWidth: 400).disabled(model.busy || model.sshBusy || model.pinRequest != nil || transitioning)
+                    ProgressView().progressViewStyle(.linear).tint(Theme.accent)
+                        .opacity(transitioning ? 1 : 0).accessibilityHidden(!transitioning).frame(maxWidth: 300).frame(height: 8)
                     HStack(spacing: 14) {
                         SATTrafficCard(title: "Down", icon: "arrow.down", samples: model.connected ? model.traffic.down : [])
                         SATTrafficCard(title: "Up", icon: "arrow.up", samples: model.connected ? model.traffic.up : [])
@@ -94,18 +70,12 @@ struct AccessConnection: View {
                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
                     }
                     Text(model.user?.email ?? "").font(Theme.font(11)).foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }.frame(maxWidth: 1080).frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }.frame(maxWidth: 680).padding(.vertical, 12).frame(maxWidth: .infinity)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: model.connected)
             }
         }.onAppear { model.startTraffic() }.onDisappear { model.stopTraffic() }
             .onChange(of: model.connected) { _ in copied = false }
-    }
-    private func detail(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(Theme.font(10)).foregroundStyle(Theme.muted)
-            Text(value).font(Theme.font(12, .medium)).textSelection(.enabled)
-        }
     }
     private static func elapsed(_ time: TimeInterval) -> String {
         let seconds = max(0, Int(time))

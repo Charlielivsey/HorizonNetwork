@@ -86,7 +86,7 @@ $('layer').querySelector('.scrim').addEventListener('click',()=>{if(current?.kin
 const pinInput=$('pin-input');
 // purpose.ssh = {username,password} when connecting to open SSH.
 function askPin(purpose={}){if(current?.kind==='pin'||queue.some(q=>q.kind==='pin'))return;openLayer({kind:'pin',...purpose});}
-function showPin(item){pinInput.value='';pinInput.disabled=false;item.checking=false;setText('pin-title',item.ssh?'Enter your PIN to connect and open SSH':'Enter your PIN to connect');pinMessage('You’re asked every time you connect.');drawPin();focusPin();}
+function showPin(item){pinInput.value='';pinInput.disabled=false;item.checking=false;setText('pin-title',item.ssh?'PIN to connect and open SSH':'Connect securely');pinMessage('You’re asked every time you connect.');drawPin();focusPin();}
 function focusPin(){pinInput.focus();requestAnimationFrame(()=>pinInput.focus());}
 function pinMessage(text,bad=false){const m=$('pin-message');setText(m,text);m.classList.toggle('bad',bad);}
 function drawPin(){const n=pinInput.value.length,checking=!!current?.checking;$$('#pin-boxes i').forEach((box,i)=>{box.classList.toggle('filled',i<n);box.classList.toggle('current',i===Math.min(n,5)&&!checking&&document.activeElement===pinInput);});$('pin-boxes').classList.toggle('checking',checking);}
@@ -191,6 +191,10 @@ function renderApp(v){
  const u=state.update||{},on=v.connected,working=v.busy==='connecting'||v.busy==='disconnecting';
  showIf('side-update',['available','downloading','ready'].includes(u.status));setText($('side-update').querySelector('span'),u.status==='ready'?'Update ready to install':u.status==='downloading'?'Downloading update…':'Update available');
  const st=$('side-status');st.querySelector('.dot').classList.toggle('on',on);setText(st.querySelector('strong'),on?'Protected':'Not connected');setText(st.querySelector('small'),on?(v.publicIp||'Connected'):'Your own connection');
+  setText('tile-ip',v.publicIp||(on?'Checking…':'—'));note('tile-ip-note',on?(v.viaVpn?'HN Group VPN address':'Checking the route…'):'Connect to use the VPN address',on&&v.viaVpn?'good':'');
+  setText('tile-place',on?'United Kingdom':'Your own connection');note('tile-place-note',on?'HN Group’s UK server':'Not through the VPN',on?'good':'');
+  setText('tile-server',v.server);note('tile-server-note',on?(v.reachable?'Reachable for SSH':v.reachable===false?'Not answering':'Checking…'):'Connect to reach it',on?(v.reachable?'good':v.reachable===false?'bad':''):'');
+  setText('tile-pc',v.device?.name||state.hostname);note('tile-pc-note',v.device?.address?v.device.address+' · its key never leaves this '+pc():'Its key never leaves this '+pc(),'');
  if(page==='connection'){
   setText('today','Secure Access Terminal');setText('greeting','Your private connection');
   showIf('banner-outdated',v.outdated);showIf('banner-shared',v.shared);showIf('banner-unreachable',on&&v.reachable===false);
@@ -200,10 +204,7 @@ function renderApp(v){
   setText('hero-text',on?'Your traffic is routed through the HN Group VPN.':'Connect securely with your six-digit account PIN.');
   showIf('hero-meta',on&&!!state.connectedAt);tick();
   const t=$('toggle');if(!t.classList.contains('working')){setText(t,working?(v.busy==='disconnecting'?'Disconnecting…':'Connecting…'):on?'Disconnect':'Connect');t.disabled=working;}
-  setText('tile-ip',v.publicIp||(on?'Checking…':'—'));note('tile-ip-note',on?(v.viaVpn?'HN Group VPN address':'Checking the route…'):'Connect to use the VPN address',on&&v.viaVpn?'good':'');
-  setText('tile-place',on?'United Kingdom':'Your own connection');note('tile-place-note',on?'HN Group’s UK server':'Not through the VPN',on?'good':'');
-  setText('tile-server',v.server);note('tile-server-note',on?(v.reachable?'Reachable for SSH':v.reachable===false?'Not answering':'Checking…'):'Connect to reach it',on?(v.reachable?'good':v.reachable===false?'bad':''):'');
-  setText('tile-pc',v.device?.name||state.hostname);note('tile-pc-note',v.device?.address?v.device.address+' · its key never leaves this '+pc():'Its key never leaves this '+pc(),'');}
+ }
  if(page==='ssh'){
   const ssh=state.ssh;if(usernameDraft===null&&document.activeElement!==sshUser&&sshUser.value!==ssh.username){sshUser.value=ssh.username;sizeUser();}
   for(const n of $$('.ssh-as'))setText(n,sshUser.value.trim()||'root');for(const n of $$('.ssh-host'))setText(n,ssh.host);
