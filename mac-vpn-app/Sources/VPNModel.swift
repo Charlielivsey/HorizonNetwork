@@ -135,8 +135,8 @@ final class VPNModel: ObservableObject {
         api.token = token
         Keychain.set("token", token)
         user = result.user; profile = nil; devices = []; avatar = nil; avatarTag = nil; section = .connection
-        await loadAvatar(result.user)
         stage = .ready
+        await loadAvatar(result.user)
         await refresh()
     }
 
@@ -242,11 +242,17 @@ final class VPNModel: ObservableObject {
             struct Wrapped: Decodable { let connection: Connection }
             let fresh = try await api.send("api/devices/" + deviceId + "/connection", as: Wrapped.self)
             let wasConnected = connected
-            if wasConnected { _ = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "down"]) }
+            if wasConnected {
+                let stopped = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "down"])
+                guard stopped.status == 0 else { throw APIError(message: "Couldn’t stop the VPN before updating. " + lastLine(stopped.output), status: 0) }
+            }
             try await install(config: fresh.connection.config.replacingOccurrences(of: "<this device’s private key>", with: key))
             Keychain.set("configVersion", VPNModel.configVersion)
             needsReconfigure = false
-            if wasConnected { _ = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "up"]) }
+            if wasConnected {
+                let started = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "up"])
+                if started.status != 0 { error = "The VPN was updated, but couldn’t reconnect. " + lastLine(started.output) }
+            }
             await checkStatus(force: true)
         } catch { self.error = error.localizedDescription }
     }
