@@ -44,14 +44,10 @@ struct AccessToolbar: View {
         HStack(spacing: 16) {
             HNWordmark(height: 23)
             Rectangle().fill(Theme.border).frame(width: 1, height: 22)
-            Text("Secure Access Terminal").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted)
+            Text("Secure Access Terminal").font(Theme.font(12, .semibold)).foregroundStyle(Theme.muted).lineLimit(1).fixedSize()
             Spacer()
             if model.stage == .ready {
                 AccessTopNavigation()
-                HStack(spacing: 6) {
-                    Circle().fill(model.connected ? Theme.success : Theme.muted).frame(width: 6, height: 6)
-                    Text(model.connected ? "VPN connected" : "VPN disconnected").font(Theme.font(10, .semibold)).foregroundStyle(Theme.muted)
-                }
                 Button { Task { await model.refresh() } } label: { Image(systemName: "arrow.clockwise").frame(width: 28, height: 28) }
                     .buttonStyle(.plain).foregroundStyle(Theme.muted).help("Refresh connection and account")
             }
@@ -84,7 +80,7 @@ struct AccessTopNavigation: View {
         Button { model.show(section) } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.system(size: 12))
-                Text(title).font(Theme.font(10, .semibold))
+                Text(title).font(Theme.font(10, .semibold)).lineLimit(1).fixedSize()
             }.padding(.horizontal, 8).frame(height: 30)
                 .foregroundStyle(model.section == section ? Theme.accent : Theme.muted)
                 .background(RoundedRectangle(cornerRadius: 8).fill(model.section == section ? Theme.accentSoft : .clear))
