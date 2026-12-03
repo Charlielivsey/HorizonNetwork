@@ -772,7 +772,7 @@ enum Snapshots {
         }
         m.serverReachable = connected ? true : nil
         m.ip = IPInfo(ip: connected ? "217.154.34.205" : "86.12.40.118", viaVpn: connected)
-        m.deviceName = "Charlie’s MacBook Pro"
+        m.deviceName = "Charlie’s MacBook Pro"; m.deviceAddress = "10.88.0.2"
         let devices = [Device(id: "a", name: "Charlie’s MacBook Pro", address: "10.88.0.2", connected: true, lastHandshake: ISO8601DateFormatter().string(from: Date())),
                        Device(id: "b", name: "iPhone", address: "10.88.0.3", connected: false, lastHandshake: nil)]
         m.devices = devices

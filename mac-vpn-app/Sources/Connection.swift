@@ -162,16 +162,9 @@ struct SATTrafficCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: icon).foregroundStyle(Theme.muted).font(Theme.font(11))
             Text(rate).font(Theme.font(22, .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Canvas { context, size in
-                guard samples.count > 1 else { return }
-                let maximum = max(1024, samples.max() ?? 0)
-                var path = Path()
-                for (index, sample) in samples.enumerated() {
-                    let point = CGPoint(x: size.width * Double(index) / Double(max(1, samples.count - 1)), y: size.height * (1 - sample / maximum))
-                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                }
-                context.stroke(path, with: .color(Theme.success), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
-            }.frame(height: 22).accessibilityHidden(true)
+            SATTrafficLine(samples: samples)
+                .stroke(Theme.success, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                .frame(height: 22).accessibilityHidden(true)
         }.padding(16).frame(maxWidth: .infinity, minHeight: 104, maxHeight: 104, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 18).fill(Theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
@@ -179,5 +172,20 @@ struct SATTrafficCard: View {
     private var rate: String {
         guard let value = samples.last else { return "—" }
         return value >= 1048576 ? String(format: "%.1f MB/s", value / 1048576) : value >= 1024 ? String(format: "%.1f KB/s", value / 1024) : String(format: "%.0f B/s", value)
+    }
+}
+
+/// A vector path also works when the host has no Metal device (remote Macs and CI).
+struct SATTrafficLine: Shape {
+    var samples: [Double]
+    func path(in rect: CGRect) -> Path {
+        var line = Path()
+        guard samples.count > 1 else { return line }
+        let maximum = max(1024, samples.max() ?? 0)
+        for (index, sample) in samples.enumerated() {
+            let point = CGPoint(x: rect.minX + rect.width * Double(index) / Double(samples.count - 1), y: rect.minY + rect.height * (1 - sample / maximum))
+            if index == 0 { line.move(to: point) } else { line.addLine(to: point) }
+        }
+        return line
     }
 }
