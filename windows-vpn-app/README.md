@@ -119,3 +119,10 @@ The main process reads only fixed interface statistics (Windows Get-NetAdapterSt
 ## 3.0.1 titlebar navigation
 
 The drawer and hamburger are removed. Connection, SSH, Profile, Settings and the account action share the actual window header; their hit areas are excluded from window dragging. Quick connect is removed, with Copy SSH shown only while connected. The shared desktop tests check all navigation bounds at 900px, wrong-PIN retry and automatic sixth-digit submission. Existing connection, SSH and update behaviour is retained.
+
+
+### 3.0.2 connection workspace and session reliability
+
+The main screen uses compact connection controls, visible device/network details and persistent traffic/session cards. Controls remain visible but disabled during transitions. Account email identifies the signed-in session. Delayed account and connection results are discarded after session/operation changes; PIN errors allow a clear retry. Native Mac traffic uses a vector path rather than Metal Canvas.
+
+Release and validation details: `mac-vpn-app/BUILD-STATUS-20261203.md` in the repository.

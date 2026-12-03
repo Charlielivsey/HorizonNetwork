@@ -99,3 +99,10 @@ Traffic uses the fixed helper's read-only `transfer` command, which emits aggreg
 Connection, Terminal, Profile, Settings and the account control now live directly in the native titlebar. The second header and drawer are removed. Quick connect is removed; Copy SSH appears only while connected. Both the main-window and menu-bar PIN inputs verify automatically on the sixth digit, guard duplicate submissions, show checking/errors and refocus after a rejected PIN. The compact prompt has a single Cancel action.
 
 The native regression now uses the real SwiftUI app window and clicks measured toolbar positions at the minimum window width. Geometry probes are non-interactive and created only under the isolated test flag; production adds no probe views. Native keyboard checks cover automatic submission from both entry points.
+
+
+### 4.0.2 connection workspace and session reliability
+
+The main screen uses compact connection controls, visible device/network details and persistent traffic/session cards. Controls remain visible but disabled during transitions. Account email identifies the signed-in session. Delayed account and connection results are discarded after session/operation changes; PIN errors allow a clear retry. Native Mac traffic uses a vector path rather than Metal Canvas.
+
+Release and validation details: `mac-vpn-app/BUILD-STATUS-20261203.md` in the repository.
