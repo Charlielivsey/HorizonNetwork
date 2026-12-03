@@ -90,6 +90,7 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await orb.locator('.halo').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='HN Secure Access Terminal').setSize(900,640));
   await page.waitForTimeout(400);for(const item of await page.locator('.nav').all()){assert.ok(await item.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=48&&r.right<=innerWidth-140;}),'top navigation fits 900px window');}assert.ok(await page.locator('#toggle').evaluate(e=>{const b=e.getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight;}),'connect fits minimum window');
+  assert.ok(await page.locator('#main').evaluate(e=>e.scrollHeight<=e.clientHeight+1),'connection screen fits minimum window without scrolling');
   await shot('disconnected-small');
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.getTitle()==='HN Secure Access Terminal').setSize(1080,760));
   step('pin');
