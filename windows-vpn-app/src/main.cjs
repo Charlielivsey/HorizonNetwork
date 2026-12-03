@@ -198,7 +198,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'set-up':await vpn.setUp();break;
  case'connect':await connect(data?.pin,{wait:false});break;
  case'disconnect':await vpn.disconnect();break;
- case'copy-ssh':if(!vpn.connected)throw Error('Connect first.');clipboard.writeText('ssh '+terminals.snapshot().username+'@'+SERVER);break;
+ case'copy-ssh':clipboard.writeText('ssh '+terminals.snapshot().username+'@'+SERVER);break;
  case'refresh':await vpn.poll();break;
  case'remove':await vpn.remove();break;
  case'sign-out':if(vpn.ready)await vpn.remove();await vpn.signOut();avatar={tag:null,data:null};break;

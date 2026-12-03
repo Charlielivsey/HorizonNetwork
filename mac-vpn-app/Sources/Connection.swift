@@ -43,7 +43,7 @@ struct AccessConnection: View {
                             Label(transitioning ? (model.connected ? "Disconnecting…" : "Connecting…") : (model.connected ? "Disconnect" : "Connect"), systemImage: "power")
                                 .frame(maxWidth: .infinity, minHeight: 12)
                         }.buttonStyle(AccessActionStyle(primary: !model.connected, wide: true))
-                        if model.connected {
+                        Group {
                             Button {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString("ssh \(model.sshUser)@\(VPNModel.serverAddress)", forType: .string)

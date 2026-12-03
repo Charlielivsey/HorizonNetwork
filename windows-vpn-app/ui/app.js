@@ -188,7 +188,7 @@ function renderSetup(v){
 function renderApp(v){
  for(const b of $$('.nav')){if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  for(const p of $$('[data-page-id]'))showIf(p,p.dataset.pageId===page);
- const u=state.update||{},on=v.connected,working=v.busy==='connecting'||v.busy==='disconnecting';
+ const u=state.update||{},on=!!v.connected,working=v.busy==='connecting'||v.busy==='disconnecting';
  showIf('side-update',['available','downloading','ready'].includes(u.status));setText($('side-update').querySelector('span'),u.status==='ready'?'Update ready to install':u.status==='downloading'?'Downloading update…':'Update available');
  const st=$('side-status');st.querySelector('.dot').classList.toggle('on',on);setText(st.querySelector('strong'),on?'Protected':'Not connected');setText(st.querySelector('small'),on?(v.publicIp||'Connected'):'Your own connection');
   setText('tile-ip',v.publicIp||(on?'Checking…':'—'));note('tile-ip-note',on?(v.viaVpn?'HN Group VPN address':'Checking the route…'):'Connect to use the VPN address',on&&v.viaVpn?'good':'');
@@ -198,7 +198,7 @@ function renderApp(v){
  if(page==='connection'){
   setText('today','Secure Access Terminal');setText('greeting','Your private connection');
   showIf('banner-outdated',v.outdated);showIf('banner-shared',v.shared);showIf('banner-unreachable',on&&v.reachable===false);
-  showIf('connection-secondary',on);$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',true);setText('session-time',state.connectedAt?duration(Date.now()-state.connectedAt):'—');$('traffic-cards').classList.toggle('pending',working);setText('connection-identity',v.user?.email||v.user?.displayName||'HN Group staff');drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
+  showIf('connection-secondary',true);$('connection-secondary').disabled=working;paint($('power').querySelector('svg'),'shield');if(on&&!working){const mark=document.createElementNS('http://www.w3.org/2000/svg','path');mark.setAttribute('d','m8 12 3 3 5-6');$('power').querySelector('svg').append(mark);}$('hero').classList.toggle('on',on);$('hero').classList.toggle('transitioning',working);$('hero').dataset.phase=v.busy||'';showIf('connection-progress',working);setText('connection-step',v.busy==='disconnecting'?'Closing your secure connection':'Starting your secure connection');showIf('traffic-cards',true);setText('session-time',state.connectedAt?duration(Date.now()-state.connectedAt):'—');$('traffic-cards').classList.toggle('pending',working);setText('connection-identity',v.user?.email||v.user?.displayName||'HN Group staff');drawTraffic(state.traffic);$('power').classList.toggle('busy',working);$('power').disabled=working;$('power').setAttribute('aria-label',on?'Disconnect':'Connect');
   $('hero').querySelector('.pill .dot').classList.toggle('on',on);setText('hero-pill',working?'Updating connection':on?'Protected':'Not protected');
   setText('hero-title',v.busy==='connecting'?'Connecting…':v.busy==='disconnecting'?'Disconnecting…':on?'Connected':'Disconnected');
   setText('hero-text',on?'Your traffic is routed through the HN Group VPN.':'Connect securely with your six-digit account PIN.');
@@ -249,4 +249,4 @@ function drawTraffic(traffic){
 }
 setInterval(()=>{if(state?.connectedAt)setText('session-time',Math.max(0,Math.floor((Date.now()-state.connectedAt)/60000))+':'+String(Math.max(0,Math.floor((Date.now()-state.connectedAt)/1000))%60).padStart(2,'0'));},1000);
 
-$('connection-secondary').addEventListener('click',async()=>{if(state?.vpn.connected){if(await act('copy-ssh'))toast('SSH command copied.',false);}});
+$('connection-secondary').addEventListener('click',async()=>{if(state?.vpn.signedIn){if(await act('copy-ssh'))toast('SSH command copied.',false);}});

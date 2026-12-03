@@ -12,7 +12,7 @@ const RELEASE=LINUX?{key:'secure-network-linux',file:'HN-Secure-Network-'+pkg.ve
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hn-secure-network-')),profileDir=path.join(dir,'profile'),fixture=path.join(dir,'fixture'),key=crypto.randomBytes(32).toString('hex'),token='c'.repeat(64);
  const installer=Buffer.from('HN Secure Access Terminal test installer '.repeat(64)),sha=crypto.createHash('sha256').update(installer).digest('hex');
- fs.mkdirSync(fixture);fs.mkdirSync(shots,{recursive:true});
+ fs.mkdirSync(fixture);fs.mkdirSync(shots,{recursive:true});fs.mkdirSync(profileDir,{recursive:true});fs.writeFileSync(path.join(profileDir,'device-status.txt'),'authorised');
  fs.writeFileSync(path.join(fixture,'package.json'),JSON.stringify({name:'hn-secure-network-fixture',version:pkg.version,main:'main.cjs'}));
  fs.writeFileSync(path.join(fixture,'main.cjs'),`const crypto=require('node:crypto'),key=Buffer.from('${key}','hex'),electron=require('electron');
 Object.assign(electron.safeStorage,{isEncryptionAvailable:()=>true,getSelectedStorageBackend:()=>'test',encryptString:v=>{const iv=crypto.randomBytes(16),c=crypto.createCipheriv('aes-256-cbc',key,iv);return Buffer.concat([iv,c.update(v),c.final()]);},decryptString:b=>{const c=crypto.createDecipheriv('aes-256-cbc',key,b.subarray(0,16));return Buffer.concat([c.update(b.subarray(16)),c.final()]).toString();}});
@@ -51,7 +51,7 @@ require(${JSON.stringify(path.resolve(__dirname,'../src/main.cjs'))});`);
    client.on('error',()=>{});});
   await new Promise(r=>sshServer.listen(0,'127.0.0.1',r));
   app=await electron.launch({timeout:120000,executablePath:require('electron'),args:[...((process.getuid?.()===0||process.env.CI)?['--no-sandbox']:[]),fixture],env:{...process.env,HN_SECURE_NETWORK_TEST:'1',HN_SECURE_NETWORK_FAKE_VPN:'1',HN_SECURE_NETWORK_PROFILE:profileDir,HN_SECURE_NETWORK_SSH_PORT:String(sshServer.address().port),HN_SECURE_NETWORK_PLATFORM:PLATFORM}});
-  const page=await app.firstWindow();page.setDefaultTimeout(20000);
+  let page;for(let i=0;i<200;i++){page=app.windows().find(w=>/\/ui\/index\.html$/.test(w.url()));if(page)break;await new Promise(r=>setTimeout(r,100));}assert.ok(page,'approved desktop opens its main window');page.setDefaultTimeout(20000);
   const step=name=>console.log('· '+name);
   const test=(fn,arg)=>app.evaluate(fn,arg);
   const shot=async name=>{await page.evaluate(()=>{document.getElementById('toast').hidden=true;});for(const scheme of ['light','dark']){await page.emulateMedia({colorScheme:scheme});await page.waitForTimeout(450);await page.screenshot({path:path.join(shots,(LINUX?'linux-':'')+name+'-'+scheme+'.png')});}await page.emulateMedia({colorScheme:'light'});};
