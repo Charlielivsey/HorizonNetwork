@@ -1,13 +1,15 @@
 'use strict';
 // HN Secure Access Terminal for Windows shares its VPN controller and secure storage with HN Browser: the copies must
-// stay identical, so a fix in one reaches both.
+// stay identical apart from the HN Browser → Compass product-name migration.
 const{test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const normaliseBrand=text=>text.replaceAll('HN Browser','Compass');
+const sharedText=file=>normaliseBrand(fs.readFileSync(file,'utf8'));
 test('the VPN controller and secure storage are identical to HN Browser’s',()=>{
- for(const file of['vpn.cjs','vault.cjs'])assert.equal(fs.readFileSync(path.join(__dirname,'..','src',file),'utf8'),fs.readFileSync(path.join(__dirname,'..','..','browser-app','src',file),'utf8'),file+' differs from browser-app/src/'+file);
+ for(const file of['vpn.cjs','vault.cjs'])assert.equal(sharedText(path.join(__dirname,'..','src',file)),sharedText(path.join(__dirname,'..','..','browser-app','src',file)),file+' differs from browser-app/src/'+file);
 });
 test('the device check is identical in HN Browser, HN Secure Access Terminal and HN Group App Manager',()=>{
  for(const file of['src/device.cjs','src/device-gate.cjs','src/device-preload.cjs','ui/device.html','ui/device.js','ui/device.css'])for(const other of['browser-app','app-manager'])
-  assert.equal(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),fs.readFileSync(path.join(__dirname,'..','..',other,file),'utf8'),file+' differs from '+other+'/'+file);
+  assert.equal(sharedText(path.join(__dirname,'..',file)),sharedText(path.join(__dirname,'..','..',other,file)),file+' differs from '+other+'/'+file);
 });
 test('the Linux AppImage helpers are identical in HN Browser, HN Secure Access Terminal and HN Group App Manager',()=>{
  for(const other of['browser-app','app-manager'])assert.equal(fs.readFileSync(path.join(__dirname,'..','src','appimage.cjs'),'utf8'),fs.readFileSync(path.join(__dirname,'..','..',other,'src','appimage.cjs'),'utf8'),'src/appimage.cjs differs from '+other+'/src/appimage.cjs');
