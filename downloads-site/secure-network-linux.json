@@ -1,11 +1,11 @@
 {
- "tag": "secure-network-linux-v2.3.0-6",
- "version": "2.3.0",
- "build": 6,
- "publishedAt": "2026-11-14T02:59:09.546Z",
+ "tag": "secure-network-linux-v3.0.5-7",
+ "version": "3.0.5",
+ "build": 7,
+ "publishedAt": "2026-12-04T16:39:46.941Z",
  "asset": {
-  "name": "HN-Secure-Network-2.3.0-linux-x86_64.AppImage",
-  "size": 125441730,
-  "sha256": "b73c5461ac6439f57ac1c27aeb9985d9d859dd76a0971b8e44f184411222c125"
+  "name": "HN-Secure-Network-3.0.5-linux-x86_64.AppImage",
+  "size": 125454015,
+  "sha256": "7cbd7c8e10fa860534aea23e01573ddb347e4505f2a6fc2d06e188608f547643"
  }
 }
