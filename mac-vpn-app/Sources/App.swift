@@ -291,6 +291,7 @@ struct SignedInView: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.preview && !CommandLine.arguments.contains("--test-window-lifecycle") { AccessToolbar() }
+                GeometryReader { viewport in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         notices
@@ -309,6 +310,8 @@ struct SignedInView: View {
                     }
                     .padding(.horizontal, 30).padding(.top, 28).padding(.bottom, 24)
                     .frame(maxWidth: 1040, alignment: .leading).frame(maxWidth: .infinity)
+                    .frame(minHeight: model.section == .connection && model.connectionPhase != nil ? viewport.size.height : 0)
+                }
                 }
         }
     }
