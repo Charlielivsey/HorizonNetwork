@@ -28,7 +28,9 @@ struct AccessConnection: View {
     var body: some View {
         Group {
             if !model.isSetUp || !model.wireGuardInstalled { AccessSetup() }
-            else {
+            else if transitioning {
+                SATConnectionTransition(phase: model.connectionPhase ?? "Connecting")
+            } else {
                 VStack(spacing: 16) {
                     SATShield(connected: model.connected, working: transitioning)
                         .scaleEffect(0.72).frame(width: 112, height: 112)
@@ -81,6 +83,49 @@ struct AccessConnection: View {
     private static func elapsed(_ time: TimeInterval) -> String {
         let seconds = max(0, Int(time))
         return seconds < 3600 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    }
+}
+
+/// Operation stages come from the helper/status lifecycle, never a simulated countdown.
+struct SATConnectionTransition: View {
+    let phase: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glowing = false
+    private var leaving: Bool { phase.lowercased().contains("disconn") }
+    private var checking: Bool { phase.hasPrefix("Checking") }
+    private var tint: Color { Theme.accent }
+    private var progress: Double { checking ? 0.92 : 0.24 }
+    private var step: String {
+        if leaving { return checking ? "Confirming nothing is left up" : "Closing your secure connection" }
+        return checking ? "Checking your secure connection" : "Opening your secure connection"
+    }
+    var body: some View {
+        VStack(spacing: 28) {
+            SATShield(connected: false, working: true)
+                .scaleEffect(0.72).frame(width: 112, height: 112)
+            Text(leaving ? "Disconnecting" : "Connecting")
+                .font(Theme.font(36, .bold)).tracking(-0.8)
+                .accessibilityIdentifier("connection-state")
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(tint.opacity(0.12))
+                    Capsule().fill(LinearGradient(colors: [Theme.purple, Theme.teal], startPoint: .leading, endPoint: .trailing)).frame(width: max(6, geometry.size.width * progress))
+                    Circle().fill(Theme.teal).frame(width: 10, height: 10)
+                        .shadow(color: Theme.teal.opacity(glowing ? 0.65 : 0.2), radius: glowing ? 10 : 4)
+                        .offset(x: max(0, geometry.size.width * progress - 5))
+                }
+                .animation(reduceMotion ? nil : .spring(response: 0.65, dampingFraction: 0.85), value: checking)
+            }.frame(height: 4).padding(.vertical, 10).accessibilityHidden(true)
+            HStack(spacing: 10) {
+                Circle().fill(checking ? Theme.teal : tint).frame(width: 7, height: 7)
+                Text(step).font(Theme.font(15, .medium)).foregroundStyle(Theme.muted)
+            }.accessibilityElement(children: .combine)
+        }.frame(maxWidth: 480).padding(.horizontal, 24).frame(height: 390)
+            .frame(maxWidth: .infinity)
+            .background(RadialGradient(colors: [tint.opacity(0.055), .clear], center: .center, startRadius: 10, endRadius: 330))
+            .onAppear { glowing = !reduceMotion }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: glowing)
+            .onChange(of: reduceMotion) { value in glowing = !value }
     }
 }
 

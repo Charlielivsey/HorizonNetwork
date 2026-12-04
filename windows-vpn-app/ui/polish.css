@@ -40,3 +40,23 @@
 .titlebar .side{top:4px;left:50%!important;padding:4px;border:1px solid #ffffff1f!important;border-radius:15px;background:linear-gradient(135deg,#c5a8f51c,#ffffff07 55%,#ffffff02),#30313685!important;backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff14,0 4px 14px #00000026!important;overflow:visible}
 .titlebar .nav{border:1px solid transparent}.titlebar .nav[aria-current=page]{background:linear-gradient(135deg,#c5a8f53b,#c5a8f51d);border-color:#d8c5ff24;box-shadow:inset 0 1px 0 #ffffff0c}
 @media(prefers-reduced-transparency:reduce){.titlebar,body[data-view] .titlebar,.titlebar .side{background:var(--surface)!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+/* Focused connection transitions, with progress driven by actual operation stages. */
+.main:has(.hero.transitioning){background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 66%)}
+.page[data-page-id=connection]:has(.hero.transitioning){gap:0}
+.hero.transitioning{--operation-colour:var(--accent);gap:26px!important;min-height:390px!important;justify-content:center}
+.hero.transitioning .power{width:112px!important;height:112px!important;flex-basis:112px!important}
+.hero.transitioning h2{font-size:36px!important;letter-spacing:-.8px;margin:0 0 20px}
+.hero.transitioning .hero-text{gap:0!important}
+.hero.transitioning .hero-text>.location-pill,.hero.transitioning #hero-text,.hero.transitioning .hero-text>.row,.hero.transitioning #hero-meta{display:none!important}
+.page[data-page-id=connection]:has(.hero.transitioning)>.traffic-cards,.page[data-page-id=connection]:has(.hero.transitioning)>.connection-identity{display:none!important}
+.hero.transitioning #connection-progress{width:min(100%,480px);max-width:480px;min-height:90px;order:0;margin:0 auto}
+.hero.transitioning .connection-track{height:4px;overflow:visible;background:color-mix(in srgb,var(--operation-colour) 12%,transparent);border-radius:20px}
+.hero.transitioning .connection-track>i{position:relative;width:calc(100% * var(--stage-progress,.24));height:100%;display:block;background:linear-gradient(90deg,#5514b4,#3e9ba3);border-radius:inherit;transform:none;animation:none;transition:width .65s cubic-bezier(.2,.8,.2,1)}
+.hero.transitioning .connection-track>i::after{content:"";position:absolute;right:-5px;top:-3px;width:10px;height:10px;background:#3e9ba3;border-radius:50%;box-shadow:0 0 12px color-mix(in srgb,var(--operation-colour) 40%,transparent);animation:operation-head 1.4s ease-in-out infinite alternate}
+.hero.transitioning #connection-step{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:38px;font-size:15px;line-height:1.5;color:var(--muted)}
+.hero.transitioning #connection-step::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--operation-colour)}
+.hero.transitioning .checking #connection-step::before{background:#3e9ba3}
+@keyframes operation-head{to{box-shadow:0 0 20px color-mix(in srgb,var(--operation-colour) 65%,transparent)}}
+@media(prefers-reduced-motion:reduce){.hero.transitioning .connection-track>i{transition:none}.hero.transitioning .connection-track>i::after{animation:none}}
+@media(max-height:520px){.hero.transitioning{min-height:290px!important;gap:16px!important}.hero.transitioning .power{width:88px!important;height:88px!important;flex-basis:88px!important}.hero.transitioning h2{font-size:30px!important;margin-bottom:12px}.hero.transitioning #connection-step{margin-top:25px}}

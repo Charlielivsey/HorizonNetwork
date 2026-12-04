@@ -1,6 +1,6 @@
 {
   "name": "hn-secure-network-windows",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "productName": "HN Secure Access Terminal",
   "private": true,
   "description": "HN Secure Access Terminal for Windows and Linux: the HN Group VPN (connect with your PIN) and SSH sessions to the HN Group server in their own terminal window",
