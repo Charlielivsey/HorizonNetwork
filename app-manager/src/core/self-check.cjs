@@ -16,7 +16,11 @@ async function selfCheck({ platform, log, fetcher = fetch, arch, deep = false })
   const step = async (name, fn) => {
     const started = Date.now();
     try { const detail = await fn(); steps.push({ name, ok: true, detail: detail === undefined ? '' : String(detail), ms: Date.now() - started }); }
-    catch (e) { steps.push({ name, ok: false, detail: e.message + (e.detail ? ' (' + e.detail + ')' : ''), ms: Date.now() - started }); }
+    catch (e) {
+      const cause = e.cause && (e.cause.code || e.cause.message || String(e.cause));
+      const nested = e.cause && e.cause.cause && (e.cause.cause.code || e.cause.cause.message);
+      steps.push({ name, ok: false, detail: e.message + (e.detail ? ' (' + e.detail + ')' : '') + (cause ? ' [' + cause + (nested ? ': ' + nested : '') + ']' : ''), ms: Date.now() - started });
+    }
   };
   let feed = null;
   await step('This computer is supported', () => { if (!platform.supported) throw Error(platform.name + ' ' + arch + ' isn’t supported.'); return platform.name + ' ' + arch + ', ' + os.release(); });
