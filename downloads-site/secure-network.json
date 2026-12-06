@@ -1,11 +1,11 @@
 {
- "tag": "secure-network-v4.0.5-64",
- "version": "4.0.5",
- "build": 64,
- "publishedAt": "2026-12-06T00:19:54.642Z",
+ "tag": "secure-network-v4.0.6-65",
+ "version": "4.0.6",
+ "build": 65,
+ "publishedAt": "2026-12-06T20:57:37.109Z",
  "asset": {
-  "name": "HN-Secure-Network-4.0.5-macOS.zip",
-  "size": 1879574,
-  "sha256": "68208b9f686050059a8ce5c756aaea05afe24e1776f0cafce78e7a254d068879"
+  "name": "HN-Secure-Network-4.0.6-macOS.zip",
+  "size": 1908935,
+  "sha256": "fb4a2e0cdb2fedafa18d610495c2b65898277bd52d0c4af7e381ee4ddd3daa78"
  }
 }
