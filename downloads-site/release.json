@@ -1,26 +1,26 @@
 {
- "tag": "browser-v2.0.1-66",
- "publishedAt": "2026-11-20T23:17:19Z",
+ "tag": "browser-v2.0.1-68",
+ "publishedAt": "2026-12-06T00:20:01.756Z",
  "assets": {
+  "linux-x64": {
+   "name": "Compass-2.0.1-linux-x86_64.AppImage",
+   "size": 126105817,
+   "sha256": "02f1cce29d9b9e81769b07bce570960e9a349bc3f52f1153a10276f8a8041213"
+  },
   "mac-arm64": {
    "name": "Compass-2.0.1-mac-arm64.dmg",
-   "size": 128976539,
-   "sha256": "00c79d3685258cffde2aa7d26433821fa9966715696d8021c6d4ff1159bebe95"
+   "size": 128977360,
+   "sha256": "f2a37721a5f68d199e2c9964455eda524309a7dd468ba11054e02c15bcf5c934"
   },
   "mac-arm64-zip": {
    "name": "Compass-2.0.1-mac-arm64.zip",
-   "size": 129004303,
-   "sha256": "a09839e1bfa59aeb4e815d91a026584dddbc2c2599bf3b6ffb15d5c88f8e8024"
+   "size": 129005877,
+   "sha256": "d5f0702f473c0310d2754d9b606789e9057c9291ec069b42c757dd7079328434"
   },
   "windows-x64": {
    "name": "Compass-2.0.1-win-x64.exe",
-   "size": 113083133,
-   "sha256": "5e4d59fa2766ed80c94267b1b06caf3e4a99726d4d8b2b48b91817c1e25f748b"
-  },
-  "linux-x64": {
-   "name": "Compass-2.0.1-linux-x86_64.AppImage",
-   "size": 126105821,
-   "sha256": "0739e4b32b88362f6b6de3e7ffac3b6b9a94ae48e6664049def6789765f32658"
+   "size": 113083780,
+   "sha256": "a930b6347fb1157f394c42a48b1b309970a66d46d951aae51e2da019939e0f34"
   }
  }
 }
