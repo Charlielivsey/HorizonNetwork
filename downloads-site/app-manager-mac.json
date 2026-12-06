@@ -1,11 +1,11 @@
 {
- "tag": "app-manager-v3.3.2-20",
- "version": "3.3.2",
- "build": 20,
- "publishedAt": "2026-11-20T23:00:58.567Z",
+ "tag": "app-manager-v3.3.3-23",
+ "version": "3.3.3",
+ "build": 23,
+ "publishedAt": "2026-12-06T00:59:39.831Z",
  "asset": {
-  "name": "HN-Group-App-Manager-3.3.2-mac-universal.zip",
-  "size": 230493678,
-  "sha256": "81bc17ee49242539c6bfddf54751760c647a61daeffb55f51738cbf9d86b50ff"
+  "name": "HN-Group-App-Manager-3.3.3-mac-universal.zip",
+  "size": 230494591,
+  "sha256": "ac9db630e4b48d6d9db110f8cc56c1d20c18388329c4243752f114b4345d0a46"
  }
 }

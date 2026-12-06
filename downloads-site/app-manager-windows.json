@@ -1,11 +1,11 @@
 {
- "tag": "app-manager-v3.3.2-20",
- "version": "3.3.2",
- "build": 20,
- "publishedAt": "2026-11-20T23:00:58.957Z",
+ "tag": "app-manager-v3.3.3-23",
+ "version": "3.3.3",
+ "build": 23,
+ "publishedAt": "2026-12-06T00:59:40.010Z",
  "asset": {
-  "name": "HN-Group-App-Manager-3.3.2-win-x64.exe",
-  "size": 112146817,
-  "sha256": "b7f1ba7a141af55721b71d7a3836f4ce5863433e1194b7e8ef31473c494566a1"
+  "name": "HN-Group-App-Manager-3.3.3-win-x64.exe",
+  "size": 112147301,
+  "sha256": "46f448a37e0f83e654968b2d9e0bf8eb49daf4367436dd1447ca348aeb7523d4"
  }
 }

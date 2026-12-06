@@ -1,11 +1,11 @@
 {
- "tag": "app-manager-v3.3.2-20",
- "version": "3.3.2",
- "build": 20,
- "publishedAt": "2026-11-20T23:00:59.073Z",
+ "tag": "app-manager-v3.3.3-23",
+ "version": "3.3.3",
+ "build": 23,
+ "publishedAt": "2026-12-06T00:59:40.120Z",
  "asset": {
-  "name": "HN-Group-App-Manager-3.3.2-linux-x86_64.AppImage",
-  "size": 125667200,
-  "sha256": "205bb2b475ed2640b93d24abae999e340107f5fc5e93d144b14be90b5bcb5e0e"
+  "name": "HN-Group-App-Manager-3.3.3-linux-x86_64.AppImage",
+  "size": 125667243,
+  "sha256": "188e05aa1d1b2856a29b3dea0a4d5acdb9c4f8f2b9e8f07185d9c027c2484020"
  }
 }
