@@ -5,15 +5,16 @@
 // was just opened, over a one-time loopback address that only accepts a single-use ticket, and then dropped.
 const{EventEmitter}=require('node:events');
 const net=require('node:net'),crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path');
+const identity=require('./ssh-identity.cjs'),{SERVERS}=require('./ssh-servers.cjs');
 const HOST='10.88.0.1',PORT=22,USERNAME=/^[a-z_][a-z0-9_.-]{0,31}$/i,FINGERPRINT=/^SHA256:[A-Za-z0-9+/]{43}$/;
 
 class Terminals extends EventEmitter{
  // launch(args) opens the SSH window with these two arguments; verify({host,fingerprint}) asks the person to
  // confirm the server the first time.
- constructor({file,launch,verify,host=HOST,port=PORT,timeout=60000}){super();Object.assign(this,{file,launch,verify,host,port,timeout});this.username='root';this.fingerprint=null;this.last=null;this.opened=0;
-  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(USERNAME.test(saved.username||''))this.username=saved.username;if(FINGERPRINT.test(saved.fingerprint||''))this.fingerprint=saved.fingerprint;}catch{}}
- snapshot(){return{host:HOST,username:this.username,fingerprint:this.fingerprint,opened:this.opened,last:this.last&&{...this.last}};}
- save(){fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify({username:this.username,fingerprint:this.fingerprint}),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);}
+ constructor({file,launch,verify,host=HOST,port=PORT,timeout=60000}){super();Object.assign(this,{file,launch,verify,host,port,timeout});this.last=null;this.opened=0;identity.initialise(this);}
+ snapshot(){return{host:this.host,serverId:this.serverId,servers:SERVERS,username:this.username,fingerprint:this.fingerprint,opened:this.opened,last:this.last&&{...this.last}};}
+ save(){identity.save(this);}
+ select(id){identity.select(this,id);}
  note(status,error=''){this.last={status,error,at:Date.now()};this.emit('changed',this.snapshot());}
  // Resolves once the new window has collected the session (it then signs in by itself).
  open({username,password}){
@@ -22,10 +23,12 @@ class Terminals extends EventEmitter{
   if(typeof password!=='string'||!password)return Promise.reject(Error('Enter your server password.'));
   if(password.length>4096)return Promise.reject(Error('That password is too long.'));
   this.username=username;this.save();
+  const host=this.host,port=this.port,pinned=this.fingerprint;let trustedFingerprint=pinned;
+  const note=(status,error='')=>{if(this.host===host&&this.port===port)this.note(status,error);};
   const ticket=crypto.randomBytes(32).toString('hex');let secret=password;password=null;
   return new Promise((resolve,reject)=>{
    const server=net.createServer();let settled=false;
-   const done=error=>{if(settled)return;settled=true;clearTimeout(timer);server.close();secret=null;if(error){this.note('error',error.message);reject(error);}else resolve();};
+   const done=error=>{if(settled)return;settled=true;clearTimeout(timer);server.close();secret=null;if(error){note('error',error.message);reject(error);}else resolve();};
    const timer=setTimeout(()=>done(Error('The SSH window didn’t open. Try again.')),this.timeout);timer.unref?.();
    server.maxConnections=1;
    server.on('connection',socket=>{
@@ -40,14 +43,14 @@ class Terminals extends EventEmitter{
       if(!handed){
        const given=Buffer.from(String(message.ticket||'')),expected=Buffer.from(ticket);
        if(given.length!==expected.length||!crypto.timingSafeEqual(given,expected)){socket.destroy();done(Error('The SSH window couldn’t be checked, so it wasn’t given your password.'));return;}
-       handed=true;send({host:this.host,port:this.port,username,password:secret,fingerprint:this.fingerprint});secret=null;
-       this.opened++;this.note('connecting');done();continue;}
-      if(typeof message.verify==='string'&&FINGERPRINT.test(message.verify)&&!this.fingerprint){
-       const trusted=await Promise.resolve(this.verify({host:HOST,fingerprint:message.verify})).catch(()=>false);
-       if(trusted){this.fingerprint=message.verify;this.save();}
-       send({trusted:!!trusted});if(!trusted)this.note('error','The server’s identity wasn’t confirmed, so the session was not opened.');}
-      else if(message.ready===true)this.note('open');
-      else if(typeof message.error==='string')this.note('error',message.error.slice(0,300));
+       handed=true;send({host,port,username,password:secret,fingerprint:pinned});secret=null;
+       this.opened++;note('connecting');done();continue;}
+      if(typeof message.verify==='string'&&FINGERPRINT.test(message.verify)&&!trustedFingerprint){
+       const trusted=await Promise.resolve(this.verify({host,fingerprint:message.verify})).catch(()=>false);
+       if(trusted){identity.remember(this,host,port,message.verify);trustedFingerprint=message.verify;}
+       send({trusted:!!trusted});if(!trusted)note('error','The server’s identity wasn’t confirmed, so the session was not opened.');}
+      else if(message.ready===true)note('open');
+      else if(typeof message.error==='string')note('error',message.error.slice(0,300));
      }
     });
    });

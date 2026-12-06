@@ -7,6 +7,7 @@
 // then pinned, so ssh refuses a server whose identity has changed. The app keeps only the username and fingerprint.
 const{EventEmitter}=require('node:events');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),{execFile,spawn}=require('node:child_process');
+const identity=require('./ssh-identity.cjs'),{SERVERS}=require('./ssh-servers.cjs');
 const HOST='10.88.0.1',PORT=22,USERNAME=/^[a-z_][a-z0-9_.-]{0,31}$/i,FINGERPRINT=/^SHA256:[A-Za-z0-9+/]{43}$/;
 const TYPES=['ssh-ed25519','ecdsa-sha2-nistp256','ecdsa-sha2-nistp384','ecdsa-sha2-nistp521','ssh-rsa'];
 const quote=value=>"'"+String(value).replace(/'/g,"'\\''")+"'";
@@ -94,10 +95,10 @@ const askpassScript=dir=>['#!/bin/sh','f='+quote(path.join(dir,'secret')),'if [ 
 
 class LinuxTerminals extends EventEmitter{
  // verify({host,fingerprint}) asks the person to confirm the server the first time. scan/launch can be replaced in tests.
- constructor({file,verify,host=HOST,port=PORT,scan=keyscan,launch=launchTerminal,env=process.env,watchFor=10*60000}){super();Object.assign(this,{file,verify,host,port,scan,launch,env,watchFor});this.username='root';this.fingerprint=null;this.last=null;this.opened=0;
-  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(USERNAME.test(saved.username||''))this.username=saved.username;if(FINGERPRINT.test(saved.fingerprint||''))this.fingerprint=saved.fingerprint;}catch{}}
- snapshot(){return{host:HOST,username:this.username,fingerprint:this.fingerprint,opened:this.opened,last:this.last&&{...this.last}};}
- save(){fs.mkdirSync(path.dirname(this.file),{recursive:true});fs.writeFileSync(this.file+'.tmp',JSON.stringify({username:this.username,fingerprint:this.fingerprint}),{mode:0o600});fs.renameSync(this.file+'.tmp',this.file);}
+ constructor({file,verify,host=HOST,port=PORT,scan=keyscan,launch=launchTerminal,env=process.env,watchFor=10*60000}){super();Object.assign(this,{file,verify,host,port,scan,launch,env,watchFor});this.last=null;this.opened=0;identity.initialise(this);}
+ snapshot(){return{host:this.host,serverId:this.serverId,servers:SERVERS,username:this.username,fingerprint:this.fingerprint,opened:this.opened,last:this.last&&{...this.last}};}
+ save(){identity.save(this);}
+ select(id){identity.select(this,id);}
  note(status,error=''){this.last={status,error,at:Date.now()};this.emit('changed',this.snapshot());}
  // Resolves once the terminal window has opened (it then signs in by itself).
  async open({username,password}){
@@ -107,35 +108,37 @@ class LinuxTerminals extends EventEmitter{
   if(password.length>4096)throw Error('That password is too long.');
   if(/[\r\n\0]/.test(password))throw Error('That password can’t be used here.');
   this.username=username;this.save();
+  const host=this.host,port=this.port,pinned=this.fingerprint;
+  const note=(status,error='')=>{if(this.host===host&&this.port===port)this.note(status,error);};
   const ssh=which('ssh',this.env);if(!ssh)throw Error('OpenSSH isn’t installed on this computer, so SSH can’t open. Install the openssh-clients package.');
   let dir=null;
   try{
-   const found=await this.scan(this.host,this.port);
+   const found=await this.scan(host,port);
    if(!found)throw Error('The HN Group server didn’t answer. Check the VPN is connected and try again.');
-   if(this.fingerprint&&found.fingerprint!==this.fingerprint)throw Error('The HN Group server’s identity has changed, so the session wasn’t opened. Contact an HN Group administrator before connecting again.');
-   if(!this.fingerprint){
-    const trusted=await Promise.resolve(this.verify({host:HOST,fingerprint:found.fingerprint})).catch(()=>false);
+   if(pinned&&found.fingerprint!==pinned)throw Error('The HN Group server’s identity has changed, so the session wasn’t opened. Contact an HN Group administrator before connecting again.');
+   if(!pinned){
+    const trusted=await Promise.resolve(this.verify({host,fingerprint:found.fingerprint})).catch(()=>false);
     if(!trusted)throw Error('The server’s identity wasn’t confirmed, so the session was not opened.');
-    this.fingerprint=found.fingerprint;this.save();
+    identity.remember(this,host,port,found.fingerprint);
    }
    dir=sessionDir(this.env);
-   fs.writeFileSync(path.join(dir,'known_hosts'),(this.port===22?this.host:'['+this.host+']:'+this.port)+' '+found.type+' '+found.key+'\n',{mode:0o600});
+   fs.writeFileSync(path.join(dir,'known_hosts'),(port===22?host:'['+host+']:'+port)+' '+found.type+' '+found.key+'\n',{mode:0o600});
    fs.writeFileSync(path.join(dir,'secret'),password,{mode:0o600});password=null;
    fs.writeFileSync(path.join(dir,'askpass'),askpassScript(dir),{mode:0o700});
-   fs.writeFileSync(path.join(dir,'session.sh'),sessionScript({host:this.host,port:this.port,username,type:found.type,dir,ssh}),{mode:0o700});
+   fs.writeFileSync(path.join(dir,'session.sh'),sessionScript({host,port,username,type:found.type,dir,ssh}),{mode:0o700});
    await this.launch(['/bin/sh',path.join(dir,'session.sh')],{env:this.env});
-  }catch(e){if(dir)fs.rmSync(dir,{recursive:true,force:true});this.note('error',e.message);throw e;}
-  this.opened++;this.note('connecting');this.follow(dir);
+  }catch(e){if(dir)fs.rmSync(dir,{recursive:true,force:true});note('error',e.message);throw e;}
+  this.opened++;note('connecting');this.follow(dir,host,port);
  }
  // Follows the session: signed in (ssh ran its local command), or how it ended. The password is deleted after two
  // minutes even if ssh never asked for it.
- follow(dir){
+ follow(dir,host=this.host,port=this.port){
   const started=Date.now(),exists=f=>fs.existsSync(path.join(dir,f));let opened=false;
   const t=setInterval(()=>{
    if(Date.now()-started>120000)fs.rmSync(path.join(dir,'secret'),{force:true});
-   if(!opened&&exists('open')){opened=true;this.note('open');}
+   if(!opened&&exists('open')){opened=true;(this.host===host&&this.port===port)&&this.note('open');}
    let code=null;try{code=Number(fs.readFileSync(path.join(dir,'exit'),'utf8').trim());}catch{}
-   if(code!==null&&Number.isFinite(code)){clearInterval(t);if(!opened)this.note('error',code===255?'The server didn’t accept the sign-in, or couldn’t be reached. Check your username and password and try again.':'The SSH session ended ('+code+').');return;}
+   if(code!==null&&Number.isFinite(code)){clearInterval(t);if(!opened)(this.host===host&&this.port===port)&&this.note('error',code===255?'The server didn’t accept the sign-in, or couldn’t be reached. Check your username and password and try again.':'The SSH session ended ('+code+').');return;}
    if(!fs.existsSync(dir)||Date.now()-started>this.watchFor){clearInterval(t);fs.rmSync(path.join(dir,'secret'),{force:true});}
   },500);t.unref?.();
  }

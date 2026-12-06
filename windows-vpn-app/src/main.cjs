@@ -15,6 +15,7 @@ const{Updates}=require('./updates.cjs');
 const{TrafficMonitor}=require('./traffic.cjs');
 const{Terminals}=require('./terminal.cjs'),{LinuxTerminals,launchTerminal,terminalOrder,which}=require('./linux-ssh.cjs');
 const appimage=require('./appimage.cjs');
+const {findServer,reachable}=require('./ssh-servers.cjs');
 const{Device,testFetcher}=require('./device.cjs'),{createDeviceGate}=require('./device-gate.cjs');
 
 // Desktop tests only (never in an installed copy): a profile folder, an in-memory VPN connection and an SSH
@@ -173,11 +174,14 @@ function openSSHWindow(args){
 }
 // Desktop tests on Linux: the "terminal" runs the session with pipes.
 function testTerminal(cmd){const child=spawn(cmd[0],cmd.slice(1),{stdio:['pipe','pipe','pipe'],detached:true});const kill=child.kill.bind(child);child.kill=signal=>{try{process.kill(-child.pid,'SIGKILL');}catch{kill(signal);}};const entry={child,output:''};child.stdout.on('data',d=>{entry.output+=d;});child.stderr.on('data',d=>{entry.output+=d;});testLog.push({terminal:entry});}
-async function openSSH({username,password,pin}={}){
+async function openSSH({username,password,pin,serverId}={}){
+ const selected=serverId ? findServer(serverId) : findServer(terminals.snapshot().serverId);
+ if(!selected)throw Error('Choose a registered HN server.');
  if(!vpn.ready)throw Error('Set up the VPN on this '+PC+' first.');
  if(typeof password!=='string'||!password)throw Error('Enter your server password.');
  if(!vpn.connected){if(pin==null)throw Object.assign(Error('Enter your PIN to connect.'),{pin:true,needPin:true});await connect(pin);}
- if(!TESTING&&!(await vpn.reach()))throw Error('The VPN is on, but the HN Group server isn’t answering through it yet. Try disconnecting and connecting again. If it keeps happening, your network may block UDP port 51820.');
+ if(!TESTING&&!(await reachable(selected.host)))throw Error('The VPN is on, but the HN Group server isn’t answering through it yet. Try disconnecting and connecting again. If it keeps happening, your network may block UDP port 51820.');
+ if(!(TESTING&&process.env.HN_SECURE_NETWORK_SSH_PORT&&selected.id==='hn-vps'))terminals.select(selected.id);
  await terminals.open({username,password});
 }
 
@@ -198,7 +202,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'set-up':await vpn.setUp();break;
  case'connect':await connect(data?.pin,{wait:false});break;
  case'disconnect':await vpn.disconnect();break;
- case'copy-ssh':clipboard.writeText('ssh '+terminals.snapshot().username+'@'+SERVER);break;
+ case'copy-ssh':clipboard.writeText('ssh '+terminals.snapshot().username+'@'+terminals.snapshot().host);break;
  case'refresh':await vpn.poll();break;
  case'remove':await vpn.remove();break;
  case'sign-out':if(vpn.ready)await vpn.remove();await vpn.signOut();avatar={tag:null,data:null};break;
@@ -206,6 +210,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'avatar':result=await profilePicture();break;
  case'end-session':if(!/^[a-f0-9]{16}$/.test(String(data)))throw Error('That sign-in can’t be found.');await vpn.call('api/sessions/'+data,{method:'DELETE'});break;
  case'ssh-open':await openSSH(data||{});break;
+ case'ssh-server':if(vpn.busy||toolsBusy)throw Error('Wait for the connection to finish.');terminals.select(String(data));break;
  case'dialog-answer':{const d=dialogs.get(String(data?.id));if(d)d.finish(d.buttons.includes(data?.choice)?data.choice:'cancel');break;}
  case'preference':{const{key,value}=data||{},rule=PREFS[key];if(!rule||(rule==='boolean'?typeof value!=='boolean':!rule.includes(value)))throw Error('That setting can’t be changed.');prefs[key]=value;savePrefs();if(key==='theme')nativeTheme.themeSource=value;if(key==='launchAtLogin')applyLoginItem(value);break;}
  case'check-update':await updates.check();break;

@@ -48,7 +48,7 @@ struct AccessConnection: View {
                         Group {
                             Button {
                                 NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString("ssh \(model.sshUser)@\(VPNModel.serverAddress)", forType: .string)
+                                NSPasteboard.general.setString("ssh \(model.sshUser)@\(model.sshServerAddress)", forType: .string)
                                 copied = true
                             } label: { Label(copied ? "Copied" : "Copy SSH", systemImage: "doc.on.doc") }
                                 .buttonStyle(AccessActionStyle(primary: false, wide: true))

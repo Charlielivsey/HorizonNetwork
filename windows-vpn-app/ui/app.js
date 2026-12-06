@@ -140,14 +140,15 @@ const sizeUser=()=>{sshUser.size=Math.max(4,sshUser.value.length);};
 sshUser.addEventListener('input',()=>{usernameDraft=sshUser.value;sizeUser();for(const s of $$('.ssh-as'))setText(s,sshUser.value.trim()||'root');});
 for(const input of[sshUser,sshPassword])input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openSSH();}});
 $('ssh-open').addEventListener('click',openSSH);
+$('ssh-server').addEventListener('change',async e=>{sshPassword.value='';const result=await act('ssh-server',e.target.value);if(result?.error)toast(result.error);});
 async function openSSH(){
  const v=state?.vpn;if(!v?.ready)return toast('Set up the VPN on this '+pc()+' first.');
- const username=sshUser.value.trim()||'root',password=sshPassword.value;
+ const username=sshUser.value.trim()||'root',password=sshPassword.value,serverId=$('ssh-server').value||state?.ssh?.serverId||'hn-vps';
  if(!/^[a-z_][a-z0-9_.-]{0,31}$/i.test(username)){toast('Enter a valid server username.');sshUser.focus();return;}
  if(!password){toast('Enter your server password.');sshPassword.focus();return;}
  sshPassword.value='';
- if(!v.connected)return askPin({ssh:{username,password}});
- await busy($('ssh-open'),async()=>{const r=await api.action('ssh-open',{username,password});if(r?.error){if(r.needPin)askPin({ssh:{username,password}});else{toast(r.error);sshPassword.focus();}}else sshOpened();});}
+ if(!v.connected)return askPin({ssh:{username,password,serverId}});
+ await busy($('ssh-open'),async()=>{const r=await api.action('ssh-open',{username,password,serverId});if(r?.error){if(r.needPin)askPin({ssh:{username,password,serverId}});else{toast(r.error);sshPassword.focus();}}else sshOpened();});}
 function sshOpened(){toast('The SSH session is opening in its own window.',false);usernameDraft=null;}
 
 // ---------- Pages ----------
@@ -212,8 +213,11 @@ function renderApp(v){
  }
  if(page==='ssh'){
   const ssh=state.ssh;if(usernameDraft===null&&document.activeElement!==sshUser&&sshUser.value!==ssh.username){sshUser.value=ssh.username;sizeUser();}
+  const target=$('ssh-server'),servers=ssh.servers||[{id:'hn-vps',name:'HN VPS',host:ssh.host||'10.88.0.1'}];
+  if(target.dataset.options!==JSON.stringify(servers)){target.replaceChildren(...servers.map(server=>{const option=document.createElement('option');option.value=server.id;option.textContent=server.name+' · '+server.host;return option;}));target.dataset.options=JSON.stringify(servers);}
+  target.value=ssh.serverId||'hn-vps';target.disabled=!!v.busy;
   for(const n of $$('.ssh-as'))setText(n,sshUser.value.trim()||'root');for(const n of $$('.ssh-host'))setText(n,ssh.host);
-  const pill=$('ssh-pill');pill.querySelector('.dot').classList.toggle('on',!!(on&&v.reachable));setText(pill.lastElementChild,!on?'VPN off':v.reachable?'Online':v.reachable===false?'Not answering':'Checking');
+  const pill=$('ssh-pill');pill.querySelector('.dot').classList.toggle('on',!!on);setText(pill.lastElementChild,on?'VPN on':'VPN off');
   setText($('ssh-open').querySelector('span'),on?'Open in a terminal window':'Connect and open');setText('ssh-note',on?(linux()&&state.terminal?'Opens in '+state.terminal:'Opens in its own terminal window'):'You’ll be asked for your PIN to connect first');
   const last=ssh.last,status=$('ssh-status');showIf(status,!!last&&Date.now()-last.at<10*60000);
   if(last){status.className='console-status '+last.status;setText(status,last.status==='connecting'?'Signing in to the server in the SSH window…':last.status==='open'?'Signed in. The session is open in its own window.':last.error);}

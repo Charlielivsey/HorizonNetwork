@@ -176,6 +176,13 @@ struct AccessSSH: View {
                     Text("Open a session").font(Theme.font(19, .bold)).tracking(-0.4)
                     Text("Sign in with your server credentials.").font(Theme.font(11)).foregroundStyle(Theme.muted)
                     VStack(alignment: .leading, spacing: 7) {
+                        Text("Server").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted)
+                        Picker("Server", selection: $model.sshServerID) {
+                            ForEach(VPNModel.sshServers) { server in Text(server.name).tag(server.id) }
+                        }.labelsHidden().pickerStyle(.menu).frame(maxWidth: .infinity, alignment: .leading)
+                            .disabled(model.sshBusy || model.busy || model.pinRequest != nil)
+                    }
+                    VStack(alignment: .leading, spacing: 7) {
                         Text("Username").font(Theme.font(11, .semibold)).foregroundStyle(Theme.muted)
                         TextField("root", text: $model.sshUser).textFieldStyle(.plain).disableAutocorrection(true)
                             .focused($focused, equals: .username).onSubmit { focused = .password }
@@ -203,9 +210,9 @@ struct AccessSSH: View {
                 Label("Password used once", systemImage: "key.slash")
                 Label("Server key remembered", systemImage: "checkmark.shield")
                 Spacer()
-                Text("SSH · \(VPNModel.serverAddress)").font(.system(size: 10, design: .monospaced))
+                Text("SSH · \(model.sshServerAddress)").font(.system(size: 10, design: .monospaced))
             }.font(Theme.font(10)).foregroundStyle(Theme.muted).padding(.top, 4)
-        }.onAppear { focused = .password }.onDisappear { password = "" }
+        }.onAppear { focused = .password }.onChange(of: model.sshServerID) { _ in password = "" }.onDisappear { password = "" }
     }
     private var terminal: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -221,7 +228,7 @@ struct AccessSSH: View {
                 HStack(spacing: 5) {
                     Text("›").foregroundStyle(Color(hex: 0x8EDAC0))
                     Text("ssh").foregroundStyle(.white.opacity(0.6))
-                    Text("\(model.sshUser.isEmpty ? "root" : String(model.sshUser.prefix(24)))@\(VPNModel.serverAddress)").foregroundStyle(Color(hex: 0xCCB3FB)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("\(model.sshUser.isEmpty ? "root" : String(model.sshUser.prefix(24)))@\(model.sshServerAddress)").foregroundStyle(Color(hex: 0xCCB3FB)).lineLimit(1).minimumScaleFactor(0.7)
                 }.font(.system(size: 11, weight: .medium, design: .monospaced)).padding(.top, 6)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).padding(.bottom, 24)

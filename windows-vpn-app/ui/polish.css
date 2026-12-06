@@ -60,3 +60,11 @@
 @keyframes operation-head{to{box-shadow:0 0 20px color-mix(in srgb,var(--operation-colour) 65%,transparent)}}
 @media(prefers-reduced-motion:reduce){.hero.transitioning .connection-track>i{transition:none}.hero.transitioning .connection-track>i::after{animation:none}}
 @media(max-height:520px){.hero.transitioning{min-height:290px!important;gap:16px!important}.hero.transitioning .power{width:88px!important;height:88px!important;flex-basis:88px!important}.hero.transitioning h2{font-size:30px!important;margin-bottom:12px}.hero.transitioning #connection-step{margin-top:25px}}
+
+.ssh-server-picker{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line,rgba(255,255,255,.12));font-size:13px;}
+.ssh-server-picker>span{color:var(--muted,#c0beca);}
+.ssh-server-picker select{min-width:220px;max-width:100%;padding:9px 12px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:10px;background:var(--surface,#303136);color:var(--text,#f3f2f7);font:inherit;}
+
+.ssh-help{margin-top:14px;color:var(--muted);font-size:12px}.ssh-help summary{cursor:pointer;padding:8px 0}.ssh-help p{line-height:1.6;margin:10px 0}.ssh-server-picker{border-color:var(--border)}
+@media(max-height:720px){.page[data-page-id=ssh]>header{margin-bottom:16px}.page[data-page-id=ssh] .console-body{padding:18px 22px;gap:12px}.page[data-page-id=ssh] .ssh-server-picker{padding:10px 18px}.page[data-page-id=ssh] .chips{margin:12px 0}.page[data-page-id=ssh] .ssh-help{margin-top:8px}}
+@media(max-height:720px){.page[data-page-id=ssh]>header h1{font-size:26px}.page[data-page-id=ssh]>header{margin-bottom:12px}.page[data-page-id=ssh] .console-bar{padding:10px 18px}.page[data-page-id=ssh] .console-body>.dim{margin:0;line-height:1.5}.page[data-page-id=ssh] .ssh-help summary{padding:5px 0}}

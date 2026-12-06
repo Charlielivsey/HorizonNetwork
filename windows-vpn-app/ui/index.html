@@ -110,8 +110,9 @@
 
    <!-- SSH -->
    <section class="page" data-page-id="ssh" hidden>
-    <header><p class="eyebrow">Secure shell</p><h1>SSH to the HN Group server</h1><p>Opens a secure shell in its own terminal window, straight through the VPN.</p></header>
+    <header><p class="eyebrow">Secure shell</p><h1>Server terminal</h1><p>Opens a secure shell in its own terminal window, straight through the VPN.</p></header>
     <div class="console">
+     <label class="ssh-server-picker" for="ssh-server"><span>Server</span><select id="ssh-server" aria-label="SSH server"></select></label>
      <div class="console-bar"><i></i><i></i><i></i><svg data-icon="lock"></svg><span><span class="ssh-as">root</span>@<span class="ssh-host">10.88.0.1</span> — ssh</span><span class="console-pill" id="ssh-pill"><i class="dot"></i><span>VPN off</span></span></div>
      <div class="console-body">
       <p class="dim">HN Secure Access Terminal · encrypted session through the HN Group VPN</p>
@@ -122,11 +123,11 @@
      </div>
     </div>
     <div class="chips"><span class="chip"><svg data-icon="shield"></svg>Encrypted through the VPN</span><span class="chip"><svg data-icon="key"></svg>Password only, never saved</span><span class="chip"><svg data-icon="check"></svg>Server identity remembered</span></div>
-    <div class="card">
-     <h2><svg data-icon="key"></svg>How it works</h2>
+    <details class="ssh-help">
+     <summary>Connection security</summary>
      <p class="muted small" data-linux="Your password is typed here and handed once to the terminal that opens; it is never saved or put on a command line. SSH keys, agents and your SSH settings on this computer are never read or offered. The first time, HN Secure Access Terminal shows the server’s fingerprint for you to check; after that it refuses to connect if the server’s identity ever changes.">Your password is typed here and handed once to the SSH window that opens; it is never saved or put on a command line. SSH keys on this PC are never read or offered. The first time, HN Secure Access Terminal shows the server’s fingerprint for you to check; after that it refuses to connect if the server’s identity ever changes.</p>
      <p class="small fingerprint" id="ssh-fingerprint">The server’s identity hasn’t been confirmed on this PC yet.</p>
-    </div>
+    </details>
    </section>
 
    <!-- Profile -->

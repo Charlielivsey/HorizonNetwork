@@ -11,6 +11,13 @@ final class VPNModel: ObservableObject {
     enum Section: Hashable { case connection, ssh, profile, settings }
     /// The VPS's address inside the VPN (used for SSH). All traffic goes through the tunnel (full tunnel).
     static let serverAddress = "10.88.0.1"
+    struct SSHServer: Identifiable { let id: String; let name: String; let host: String }
+    static let sshServers = [SSHServer(id: "hn-vps", name: "HN VPS", host: "10.88.0.1"), SSHServer(id: "hn-temp-02", name: "hn-temp-02", host: "10.89.0.2")]
+    @Published var sshServerID = UserDefaults.standard.string(forKey: "sshServerID") ?? "hn-vps" {
+        didSet { UserDefaults.standard.set(sshServerID, forKey: "sshServerID"); serverReachable = nil; if connected && !preview { Task { await checkServer() } } }
+    }
+    var sshServer: SSHServer { Self.sshServers.first { $0.id == sshServerID } ?? Self.sshServers[0] }
+    var sshServerAddress: String { sshServer.host }
     /// Bumped when this Mac's WireGuard configuration must be fetched and installed again
     /// (2: split tunnel; 3: full tunnel again, all traffic goes through the VPN).
     static let configVersion = "3"
@@ -48,7 +55,7 @@ final class VPNModel: ObservableObject {
     @Published var connectedSince: Date?
     /// Connecting always asks for the person's six-digit HN Group PIN first (checked by the server).
     /// `ssh` holds a typed SSH password to use once connected, when the connection was asked for by SSH.
-    struct PinRequest: Equatable { let id = UUID(); var ssh: String? }
+    struct PinRequest: Equatable { let id = UUID(); var ssh: String?; var sshServerID: String? = nil }
     @Published var pinRequest: PinRequest?
     @Published var pinError: String?
     @Published var pinBusy = false
@@ -62,6 +69,7 @@ final class VPNModel: ObservableObject {
     private var timer: Timer?
     private var checkingStatus = false
     private var serverTask: Task<Shell.Result, Never>?
+    private var serverTaskHost: String?
     private var refreshingEpoch: Int?
     private var profileEpoch: Int?
     private var sessionEpoch = 0
@@ -222,16 +230,17 @@ final class VPNModel: ObservableObject {
     /// Coalesce timer/manual/SSH probes and discard answers from a connection that has since ended.
     func checkServer() async {
         let since = connectedSince
-        if let task = serverTask {
+        let host = sshServerAddress
+        if let task = serverTask, serverTaskHost == host {
             let result = await task.value
-            if connected && connectedSince == since && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
+            if connected && connectedSince == since && sshServerAddress == host && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
             return
         }
-        let task = Task { await Shell.run("/usr/bin/nc", ["-z", "-G", "3", "-w", "3", VPNModel.serverAddress, "22"]) }
-        serverTask = task
+        let task = Task { await Shell.run("/usr/bin/nc", ["-z", "-G", "3", "-w", "3", host, "22"]) }
+        serverTask = task; serverTaskHost = host
         let result = await task.value
-        serverTask = nil
-        if connected && connectedSince == since && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
+        if serverTaskHost == host { serverTask = nil; serverTaskHost = nil }
+        if connected && connectedSince == since && sshServerAddress == host && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
     }
 
     /// Fetches this Mac's current VPN configuration and installs it (one password prompt), for
@@ -325,10 +334,10 @@ final class VPNModel: ObservableObject {
     }
 
     /// Asks for the PIN; the VPN comes on once the server has accepted it.
-    func requestConnect(ssh password: String? = nil) {
+    func requestConnect(ssh password: String? = nil, serverID: String? = nil) {
         guard !busy, !pinBusy, pinRequest == nil, stage == .ready, isSetUp, !connected || password != nil else { return }
         pinError = nil
-        pinRequest = PinRequest(ssh: password)
+        pinRequest = PinRequest(ssh: password, sshServerID: password == nil ? nil : (serverID ?? sshServerID))
     }
 
     func cancelPin() { pinRequest = nil; pinError = nil; pinAccepted = false }
@@ -349,7 +358,7 @@ final class VPNModel: ObservableObject {
             guard epoch == sessionEpoch, pinRequest == request else { return }
             pinAccepted = false; pinBusy = false; pinRequest = nil
             await connect()
-            if let password = request.ssh, connected { await openSSH(password: password) }
+            if let password = request.ssh, connected { await openSSH(password: password, serverID: request.sshServerID) }
         } catch let e as APIError where e.status == 401 {
             guard epoch == sessionEpoch else { return }
             pinBusy = false; pinRequest = nil
@@ -554,7 +563,9 @@ final class VPNModel: ObservableObject {
     /// Opens an SSH session to the server in Terminal, signed in with the password typed in the app.
     /// The password is handed to ssh once through a private, self-deleting askpass helper; it's never
     /// saved, put on a command line or shown.
-    func openSSH(password: String) async {
+    func openSSH(password: String, serverID: String? = nil) async {
+        guard let destination = Self.sshServers.first(where: { $0.id == (serverID ?? sshServerID) }) else { error = "Choose a registered HN server."; return }
+        let host = destination.host
         guard !sshBusy else { return }
         let user = sshUser.trimmingCharacters(in: .whitespaces)
         guard user.range(of: "^[a-z_][a-z0-9_.-]{0,31}$", options: .regularExpression) != nil else { error = "Enter a valid username."; return }
@@ -562,22 +573,17 @@ final class VPNModel: ObservableObject {
         UserDefaults.standard.set(user, forKey: "sshUser")
         error = nil; sshBusy = true; defer { sshBusy = false }
         // Not connected yet: ask for the PIN, connect, then come back here with the password.
-        if !connected { requestConnect(ssh: password); return }
+        if !connected { requestConnect(ssh: password, serverID: destination.id); return }
         guard connected else { error = error ?? "Connect to the VPN first."; return }
-        // Make sure the server answers through the VPN before opening Terminal, so a session never
-        // sits waiting on a connection that can't work.
-        await checkServer()
-        if serverReachable != true {
-            try? await Task.sleep(nanoseconds: 2_000_000_000); await checkServer()
-        }
-        guard serverReachable == true else {
-            error = "The VPN is on, but the HN Group server isn’t answering through it yet. Try disconnecting and connecting again. If it keeps happening, the server’s VPN port (UDP 51820) may be blocked, or the server needs its latest update."
-            return
-        }
+        // Probe the captured destination; switching the picker must never retarget a pending password.
+        var result = await Shell.run("/usr/bin/nc", ["-z", "-G", "3", "-w", "3", host, "22"])
+        if result.status != 0 { try? await Task.sleep(nanoseconds: 2_000_000_000); result = await Shell.run("/usr/bin/nc", ["-z", "-G", "3", "-w", "3", host, "22"]) }
+        if sshServerAddress == host { serverReachable = result.status == 0 }
+        guard connected, result.status == 0 else { error = "The VPN is connected, but " + destination.name + " is not answering. Check the server connection and try again."; return }
         do {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hn-ssh-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let secret = dir.appendingPathComponent("p"), askpass = dir.appendingPathComponent("askpass"), command = dir.appendingPathComponent("HN Group server.command")
+            let secret = dir.appendingPathComponent("p"), askpass = dir.appendingPathComponent("askpass"), command = dir.appendingPathComponent(destination.name + ".command")
             FileManager.default.createFile(atPath: secret.path, contents: Data(password.utf8), attributes: [.posixPermissions: 0o600])
             let q = Shell.quote
             // Gives the password once, then deletes it.
@@ -588,9 +594,9 @@ final class VPNModel: ObservableObject {
                 "#!/bin/bash",
                 "rm -f \"$0\"",
                 "clear",
-                "printf '\\033]0;HN Group server\\007'",
-                "echo 'HN Secure Access Terminal · connecting to \(user)@\(VPNModel.serverAddress) through the VPN…'",
-                "SSH_ASKPASS=\(q(askpass.path)) SSH_ASKPASS_REQUIRE=force DISPLAY=hn /usr/bin/ssh -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=1 -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \(q(user))@\(VPNModel.serverAddress)",
+                "printf '\\033]0;" + destination.name + "\\007'",
+                "echo 'HN Secure Access Terminal · connecting to \(user)@\(host) through the VPN…'",
+                "SSH_ASKPASS=\(q(askpass.path)) SSH_ASKPASS_REQUIRE=force DISPLAY=hn /usr/bin/ssh -o StrictHostKeyChecking=accept-new -o NumberOfPasswordPrompts=1 -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \(q(user))@\(host)",
                 "status=$?",
                 "rm -f \(q(secret.path))",
                 "if [ $status -eq 255 ]; then echo; echo 'HN Secure Access Terminal couldn’t open the session: the server didn’t answer, or the password wasn’t accepted.'; echo 'Check the VPN is connected in HN Secure Access Terminal, then try again.'; echo; read -r -p 'Press Return to close this window.' _; fi",

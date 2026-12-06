@@ -29,6 +29,7 @@ enum WindowLifecycleChecks {
         window.performClose(nil)
         await settle { NSApp.activationPolicy() == .accessory }
         check(NSApp.activationPolicy() == .accessory, "Repeated close keeps menu-only mode")
+        sshDestinations()
         await connectionState()
         await navigationClicks()
         await pinEntry(automatic: false)
@@ -86,6 +87,18 @@ enum WindowLifecycleChecks {
         } else { check(false, "Escape key event can be created") }
         await settle { !menu.popover.isShown && menu.popover.contentViewController == nil }
         check(!menu.popover.isShown && menu.popover.contentViewController == nil, "Escape closes the menu from a secure form and releases its draft")
+    }
+    private static func sshDestinations() {
+        let model = VPNModel(preview: true)
+        let original = model.sshServerID
+        defer { model.cancelPin(); model.sshServerID = original }
+        model.stage = .ready; model.isSetUp = true; model.connected = false
+        model.sshServerID = "hn-temp-02"
+        check(model.sshServerAddress == "10.89.0.2", "Secondary SSH target uses its private address")
+        model.requestConnect(ssh: "synthetic-password")
+        check(model.pinRequest?.sshServerID == "hn-temp-02", "PIN confirmation captures the selected SSH server")
+        model.sshServerID = "hn-vps"
+        check(model.sshServerAddress == "10.88.0.1" && model.pinRequest?.sshServerID == "hn-temp-02", "Changing selection cannot redirect a pending SSH request")
     }
     private static func connectionState() async {
         var traffic = SATTraffic()
