@@ -1,0 +1,85 @@
+{
+  "name": "hn-network",
+  "version": "1.0.0",
+  "productName": "HN Network",
+  "private": true,
+  "description": "Horizon Network staff VPN and server workspace",
+  "author": "HN Group",
+  "license": "UNLICENSED",
+  "main": "src/main.cjs",
+  "desktopName": "hn-secure-network.desktop",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "test:desktop": "node test/desktop.cjs && node test/device-desktop.cjs && node test/linux-desktop.cjs",
+    "icons": "node scripts/icons.cjs",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "ssh-helper": "node scripts/ssh-helper.cjs",
+    "build:linux": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "44.9.0",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.25.11",
+    "playwright": "1.61.1",
+    "png-to-ico": "3.0.1",
+    "postject": "1.0.0-alpha.6",
+    "ssh2": "1.17.0"
+  },
+  "build": {
+    "appId": "uk.horizon-network.network",
+    "productName": "HN Network",
+    "executableName": "HN Network",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**",
+      "!src/ssh-console.cjs",
+      "ui/**",
+      "package.json"
+    ],
+    "artifactName": "HN-Network-${version}-windows-${arch}.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "extraResources": [
+        {
+          "from": "build/ssh",
+          "to": "ssh",
+          "filter": [
+            "HN Network SSH.exe"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "HN Network",
+      "include": "assets/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    },
+    "npmRebuild": false,
+    "appImage": {
+      "artifactName": "HN-Network-${version}-linux-x86_64.AppImage",
+      "executableArgs": []
+    },
+    "publish": []
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

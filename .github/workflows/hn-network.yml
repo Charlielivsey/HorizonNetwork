@@ -1,0 +1,72 @@
+name: Build HN Network
+on:
+  push:
+    branches: ['codex/hn-network-*']
+    paths: ['network/mac/**', 'network/windows/**', '.github/workflows/hn-network.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hn-network-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Apple silicon application
+        run: bash network/mac/build.sh
+      - name: Verify architecture and signature
+        run: |
+          test "$(lipo -archs 'network/mac/build/HN Network.app/Contents/MacOS/HN Network')" = arm64
+          codesign --verify --deep --strict 'network/mac/build/HN Network.app'
+          plutil -lint 'network/mac/build/HN Network.app/Contents/Info.plist'
+      - name: Exercise native window lifecycle
+        run: |
+          'network/mac/build/HN Network.app/Contents/MacOS/HN Network' --test-window-lifecycle "$RUNNER_TEMP/network-window-lifecycle.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hn-network-mac-arm64
+          path: network/mac/build/HN-Network-macOS.zip
+          if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: network/windows/package-lock.json}
+      - run: npm ci
+        working-directory: network/windows
+      - run: npm run icons
+        working-directory: network/windows
+      - run: npm run ssh-helper
+        working-directory: network/windows
+      - name: Record build and build Windows installer
+        shell: bash
+        working-directory: network/windows
+        run: |
+          node -e "require('fs').writeFileSync('src/build.json',JSON.stringify({build:Number(process.env.GITHUB_RUN_NUMBER)}))"
+          npx electron-builder --win --x64 --publish never -c.buildVersion=${{ github.run_number }}
+          test -f 'dist/win-unpacked/resources/ssh/HN Network SSH.exe'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hn-network-windows-x64
+          path: network/windows/dist/HN-Network-*-windows-x64.exe
+          if-no-files-found: error
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: packages, merge-multiple: true}
+      - name: Publish installers and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          sha256sum *.exe *.zip > SHA256SUMS
+          gh release create "hn-network-v1.0.0-${{ github.run_number }}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'HN Network 1.0.0' --notes 'Staff VPN through Fasthosts, with SSH to Home and Fasthosts. Apple silicon Mac and Windows x64. These builds are not notarised or publisher-signed.' *.exe *.zip SHA256SUMS

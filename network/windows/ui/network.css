@@ -1,0 +1,10 @@
+
+/* HN Network · current Horizon Network themes */
+:root{--bg:#f7f4fc;--side:#fff;--surface:#fff;--surface2:#f1ebfa;--text:#211932;--muted:#655b75;--border:#e3d8f1;--accent:#5514b4;--accent-soft:#ede4fa;--success:#20815c;--success-soft:#e3f3eb;color-scheme:light}
+.only-light{display:block!important}.only-dark{display:none!important}
+@media(prefers-color-scheme:dark){:root{--bg:#181520;--side:#211c2c;--surface:#272130;--surface2:#30283c;--text:#f5f0fc;--muted:#c0b4ce;--border:#44374f;--accent:#c5a8f5;--accent-soft:#3d2d53;--success:#83d4af;--success-soft:#293f36;color-scheme:dark}.only-light{display:none!important}.only-dark{display:block!important}}
+.titlebar{border-bottom:1px solid var(--border)!important;height:60px;flex-basis:60px}.titlebar .nav{height:36px;border-radius:999px}.titlebar .title-name{font-size:14px;font-weight:800}
+.main{background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 65%)}
+.page[data-page-id=connection]{gap:23px;max-width:850px}.hero h2{font-size:38px!important;letter-spacing:-1.4px}.hero #hero-text{font-size:14px;max-width:470px}.power{width:148px!important;height:148px!important;flex-basis:148px!important}.power .core{background:var(--surface);box-shadow:0 16px 45px #5514b41a!important}.traffic-cards{max-width:640px;gap:16px}.traffic-card{height:100px;padding:17px 20px;background:var(--surface);border:1px solid var(--border);box-shadow:0 7px 24px #28134006}.traffic-card small{font-size:11px}.traffic-card strong{font-size:25px}
+.hero .row .btn{border-radius:999px}.connection-details,.ssh-card,.settings-card{box-shadow:0 8px 32px #28134006;border-radius:22px}.location-pill{color:var(--accent);background:var(--accent-soft)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
