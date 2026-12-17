@@ -73,7 +73,7 @@ async function start(){
  const controller=TESTING&&process.env.HN_SECURE_NETWORK_FAKE_VPN?new FakeController():controllerFor(process.platform);
  vpn=new VPN({vault:new Vault(path.join(DATA,'vpn.enc'),safeStorage),controller,stateFile:path.join(DATA,'vpn.json'),changed,client:'secure-network',appName:'HN Network',deviceName:os.hostname()+(LINUX?' (Linux)':' (Windows)'),version:app.getVersion()+(build?' ('+build+')':''),...(TESTING?{reach:async()=>true}:{}),
   openTab:async url=>{if(TESTING){testLog.push({signIn:url});return null;}await shell.openExternal(url);return null;}});
- updates=new Updates({dir:path.join(DATA,'updates'),current:{version:app.getVersion(),build},changed,platform:PLATFORM});
+ updates=new Updates({dir:path.join(DATA,'updates'),current:{version:app.getVersion(),build},changed,platform:PLATFORM,fetcher:(url,options={})=>fetch(url,{...options,headers:{...options.headers,...(vpn.token?{Authorization:'Bearer '+vpn.token}:{})}})});
  terminals=new(LINUX?LinuxTerminals:Terminals)({file:path.join(DATA,'ssh.json'),launch:LINUX?(TESTING?testTerminal:launchTerminal):openSSHWindow,
   ...(TESTING&&process.env.HN_SECURE_NETWORK_SSH_PORT?{host:'127.0.0.1',port:Number(process.env.HN_SECURE_NETWORK_SSH_PORT)}:{}),
   verify:({host,fingerprint})=>ask({kind:'trust',title:'Check the HN Group server',text:'This is the first SSH session from this '+PC+'. Check that this fingerprint matches the one HN Group gave you before trusting '+host+'.',detail:fingerprint,
@@ -120,7 +120,7 @@ function updateTray(s){if(!tray)return;const v=s.vpn,key=[v.connected,v.ready,v.
 function notify(body){if(Notification.isSupported())new Notification({title:'HN Network',body,silent:true}).show();}
 
 // Opens only HN Group and WireGuard web pages in the default browser.
-function openWeb(url){let u;try{u=new URL(url);}catch{return;}if(u.protocol==='https:'&&(/(^|\.)hngroup\.org\.uk$/.test(u.hostname)||u.hostname==='www.wireguard.com'))shell.openExternal(u.href);}
+function openWeb(url){let u;try{u=new URL(url);}catch{return;}if(u.protocol==='https:'&&(/(^|\.)horizon-network\.uk$/.test(u.hostname)||u.hostname==='www.wireguard.com'))shell.openExternal(u.href);}
 
 // Asks a question in the window, in the HN Group design (never a plain Windows box). Resolves with the
 // chosen button's id, or 'cancel'.
@@ -169,7 +169,7 @@ function openSSHWindow(args){
  if(TESTING){const child=spawn(process.execPath,[path.join(__dirname,'ssh-console.cjs'),...args],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:['pipe','pipe','pipe']});
   const entry={child,output:''};child.stdout.on('data',d=>{entry.output+=d;});child.stderr.on('data',d=>{entry.output+=d;});testLog.push({terminal:entry});return;}
  const exe=path.join(process.resourcesPath,'ssh','HN Network SSH.exe');
- if(!app.isPackaged||!fs.existsSync(exe))throw Error('The SSH window is missing. Reinstall HN Network from downloads.hngroup.org.uk.');
+ if(!app.isPackaged||!fs.existsSync(exe))throw Error('The SSH window is missing. Reinstall HN Network from vpn.horizon-network.uk.');
  return ps('Start-Process -FilePath '+psQuote(exe)+' -ArgumentList '+args.map(psQuote).join(','),30000).then(r=>{if(!r.ok)throw Error('The SSH window couldn’t be opened. '+(r.err.split(/\r?\n/)[0]||''));});
 }
 // Desktop tests on Linux: the "terminal" runs the session with pipes.
@@ -180,7 +180,7 @@ async function openSSH({username,password,pin,serverId}={}){
  if(!vpn.ready)throw Error('Set up the VPN on this '+PC+' first.');
  if(typeof password!=='string'||!password)throw Error('Enter your server password.');
  if(!vpn.connected){if(pin==null)throw Object.assign(Error('Enter your PIN to connect.'),{pin:true,needPin:true});await connect(pin);}
- if(!TESTING&&!(await reachable(selected.host)))throw Error('The VPN is on, but the HN Group server isn’t answering through it yet. Try disconnecting and connecting again. If it keeps happening, your network may block UDP port 51820.');
+ if(!TESTING&&!(await reachable(selected.host)))throw Error('The VPN is on, but the HN Group server isn’t answering through it yet. Try disconnecting and connecting again. If it keeps happening, your network may block UDP port 51826.');
  if(!(TESTING&&process.env.HN_SECURE_NETWORK_SSH_PORT&&selected.id==='hn-vps'))terminals.select(selected.id);
  await terminals.open({username,password});
 }
@@ -218,7 +218,7 @@ ipcMain.handle('sn:action',async(event,name,data)=>{trusted(event);try{let resul
  case'install-update':{requireDevice();const file=await updates.verifiedFile();if(TESTING){testLog.push({install:file});break;}
   if(LINUX)appimage.installUpdate(file,{appName:'HN Network'});else{const child=spawn(file,['/S','--force-run'],{detached:true,stdio:'ignore',windowsHide:true});child.on('error',()=>{});child.unref();}
   quitting=true;setTimeout(()=>app.quit(),500);break;}
- case'open':{const pages={vpn:VPN_ORIGIN+'/',devices:VPN_ORIGIN+'/#devices',downloads:DOWNLOADS+'/',wireguard:WIREGUARD_PAGE};if(!pages[data])throw Error('Unknown page.');openWeb(pages[data]);break;}
+ case'open':{const pages={vpn:VPN_ORIGIN+'/',devices:VPN_ORIGIN+'/#computers',downloads:DOWNLOADS+'/',wireguard:WIREGUARD_PAGE};if(!pages[data])throw Error('Unknown page.');openWeb(pages[data]);break;}
  default:throw Error('Unknown action.');}
  changed();return{ok:true,result};}catch(e){changed();return{error:e.message||'Something went wrong.',...(e.pin?{pin:true}:{}),...(e.needPin?{needPin:true}:{})};}});
 function trusted(event){if(!win||event.sender!==win.webContents||!String(event.senderFrame?.url||'').startsWith('file://'))throw Error('Untrusted request.');}
