@@ -1,16 +1,43 @@
 #!/bin/bash
-# HN Group VPN helper, installed by the HN Group VPN app as /usr/local/libexec/hn-vpn/hn-vpn-ctl
+# Horizon Network VPN helper, installed by the HN Network app as /usr/local/libexec/hn-vpn/hn-vpn-ctl
 # (owned by root). It only ever starts or stops the VPN's own fixed, root-owned configuration, so
 # the app can connect without asking for a password each time.
 set -euo pipefail
 export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 CONF=/usr/local/etc/hn-vpn/hn-vpn.conf
 WG_QUICK="$(command -v wg-quick || true)"
+# Darwin wg-quick only protects the endpoint when it sees /0. Windows /1
+# defaults bypass that logic and recursively route the endpoint into the tunnel.
+# Repair existing profiles locally, preserving every key and all other settings.
+repair_routes() {
+    [ -f "$CONF" ] && [ ! -L "$CONF" ] || return 0
+    local next
+    umask 077
+    next=$(mktemp "${CONF}.routes.XXXXXX")
+    if ! /usr/bin/awk '
+        /^[[:space:]]*AllowedIPs[[:space:]]*=/ {
+            value=$0; sub(/^[^=]*=[[:space:]]*/, "", value); gsub(/[[:space:]]/, "", value)
+            if (value == "0.0.0.0/1,128.0.0.0/1,::/1,8000::/1") {
+                print "AllowedIPs = 0.0.0.0/0, ::/0"; next
+            }
+        }
+        { print }
+    ' "$CONF" > "$next"; then rm -f "$next"; return 1; fi
+    if ! cmp -s "$CONF" "$next"; then
+        [ -f "${CONF}.before-mac-route-repair" ] || cp -p "$CONF" "${CONF}.before-mac-route-repair"
+        chmod 600 "$next"
+        mv -f "$next" "$CONF"
+    else rm -f "$next"; fi
+}
 case "${1:-}" in
+  repair)
+    repair_routes
+    ;;
   up)
-    [ -f "$CONF" ] || { echo 'This Mac is not set up for the HN Group VPN.' >&2; exit 3; }
+    [ -f "$CONF" ] || { echo 'This Mac is not set up for the Horizon Network VPN.' >&2; exit 3; }
     [ -n "$WG_QUICK" ] || { echo 'WireGuard tools are not installed.' >&2; exit 4; }
     [ -f /var/run/wireguard/hn-vpn.name ] && { echo 'Already connected.'; exit 0; }
+    repair_routes
     # wg-quick needs a modern bash; Homebrew's comes first in PATH.
     exec bash "$WG_QUICK" up "$CONF"
     ;;
@@ -43,7 +70,7 @@ case "${1:-}" in
     echo removed
     ;;
   *)
-    echo 'usage: hn-vpn-ctl up|down|status|transfer|handshake|remove' >&2
+    echo 'usage: hn-vpn-ctl up|down|status|transfer|handshake|repair|remove' >&2
     exit 2
     ;;
 esac

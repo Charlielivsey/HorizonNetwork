@@ -304,7 +304,7 @@ final class VPNModel: ObservableObject {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: dir) }
         let conf = dir.appendingPathComponent("hn-vpn.conf"), helper = dir.appendingPathComponent("hn-vpn-ctl"), rule = dir.appendingPathComponent("sudoers")
-        try config.write(to: conf, atomically: true, encoding: .utf8)
+        try MacVPNRoutes.normalise(config).write(to: conf, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: conf.path)
         guard let bundled = Bundle.main.url(forResource: "hn-vpn-ctl", withExtension: nil) else { throw APIError(message: "The app is missing its helper. Download it again.", status: 0) }
         try FileManager.default.copyItem(at: bundled, to: helper)
@@ -383,9 +383,29 @@ final class VPNModel: ObservableObject {
         defer { busy = false; connectionPhase = nil }
         // Native UI checks must never execute a real helper or alter the CI host's network.
         if preview { connected = true; connectedSince = Date(); return }
+        if Paths.helperOutdated {
+            busy = false; await updateHelper(); busy = true
+            guard !Paths.helperOutdated, error == nil else { return }
+        }
         let result = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "up"])
-        if result.status != 0 { error = "Couldn’t connect. " + lastLine(result.output) }
-        connectionPhase = "Checking connection"
+        if result.status != 0 { error = "Couldn’t connect. " + lastLine(result.output); await checkStatus(force: true); return }
+        connectionPhase = "Checking internet access"
+        var healthy = false
+        for _ in 0..<10 {
+            let handshake = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "handshake"])
+            if let seconds = Double(handshake.output.trimmingCharacters(in: .whitespacesAndNewlines)), Date().timeIntervalSince1970 - seconds < 180 { healthy = true; break }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+        if healthy {
+            let check = await Shell.run("/usr/bin/curl", ["-4", "--fail", "--silent", "--max-time", "10", "https://vpn.horizon-network.uk/api/ip"])
+            healthy = check.status == 0 && ((try? JSONDecoder().decode(IPInfo.self, from: Data(check.output.utf8)))?.viaVpn == true)
+        }
+        if !healthy {
+            let stopped = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "down"])
+            await checkStatus(force: true)
+            error = stopped.status == 0 ? "The VPN could not pass internet traffic, so it was disconnected to restore your normal connection. Try again." : "The VPN could not pass internet traffic. Use Disconnect to restore your normal connection."
+            return
+        }
         await checkStatus(force: true)
     }
 
@@ -553,9 +573,20 @@ final class VPNModel: ObservableObject {
     func updateHelper() async {
         guard let bundled = Bundle.main.url(forResource: "hn-vpn-ctl", withExtension: nil) else { return }
         busy = true; defer { busy = false }
-        let result = await Shell.runAsAdmin("install -m 755 -o root -g wheel \(Shell.quote(bundled.path)) \(Paths.helper)", prompt: "HN Network needs to finish its update.")
+        let status = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "status"])
+        let wasConnected = status.status == 0 && status.output.trimmingCharacters(in: .whitespacesAndNewlines) == "up"
+        if wasConnected {
+            let stopped = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "down"])
+            guard stopped.status == 0 else { error = "Couldn’t stop the old VPN connection before repairing its routes."; return }
+        }
+        let result = await Shell.runAsAdmin("set -e; install -m 755 -o root -g wheel \(Shell.quote(bundled.path)) \(Paths.helper); \(Paths.helper) repair", prompt: "HN Network needs to repair this Mac’s VPN routes.")
         if result.status != 0 && !result.output.contains("-128") { error = "The update couldn’t finish: " + lastLine(result.output) }
         helperOutdated = Paths.helperOutdated
+        if result.status == 0 && wasConnected {
+            let started = await Shell.run("/usr/bin/sudo", ["-n", Paths.helper, "up"])
+            if started.status != 0 { error = "The routes were repaired, but the VPN could not reconnect. Try Connect again." }
+        }
+        await checkStatus(force: true)
     }
 
     // MARK: SSH

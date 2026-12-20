@@ -7,6 +7,12 @@ import SwiftUI
 @MainActor
 enum WindowLifecycleChecks {
     static func run() async {
+        let original = "[Interface]\nPrivateKey = private-placeholder\n[Peer]\nEndpoint = 217.154.34.205:51820\nAllowedIPs = 0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1\nPresharedKey = preshared-placeholder\n"
+        let repaired = MacVPNRoutes.normalise(original)
+        check(repaired.contains("AllowedIPs = 0.0.0.0/0, ::/0"), "Mac full-tunnel routes activate Darwin endpoint bypass")
+        check(repaired.replacingOccurrences(of: "0.0.0.0/0, ::/0", with: "0.0.0.0/1, 128.0.0.0/1, ::/1, 8000::/1") == original, "Route repair preserves all keys and other configuration")
+        check(MacVPNRoutes.normalise(repaired) == repaired, "Mac route repair is idempotent")
+        check(MacVPNRoutes.normalise("AllowedIPs = 10.88.0.0/24\n") == "AllowedIPs = 10.88.0.0/24\n", "Explicit private routes remain unchanged")
         let presence = MainWindowPresence()
         // Production uses the process-lifetime singleton. Retain the fixture controller just as long
         // as its notification checks, including after its last reopen call under optimisation.
