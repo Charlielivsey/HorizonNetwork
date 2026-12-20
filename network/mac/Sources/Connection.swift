@@ -37,7 +37,7 @@ struct AccessConnection: View {
                     Text(model.connectionPhase ?? (model.connected ? "Connected" : "Disconnected"))
                         .font(Theme.font(30, .bold)).tracking(-0.8)
                         .accessibilityIdentifier("connection-state")
-                    Text("United Kingdom · HN Group").font(Theme.font(12)).foregroundStyle(Theme.muted)
+                    Text("United Kingdom · Horizon Network").font(Theme.font(12)).foregroundStyle(Theme.muted)
                     Text(model.connected ? "Your Mac is connected to HN Group’s private network." : "Connect securely using your six-digit PIN.")
                         .font(Theme.font(12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     HStack(spacing: 10) {

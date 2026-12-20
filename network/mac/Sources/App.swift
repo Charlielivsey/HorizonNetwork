@@ -3,18 +3,21 @@ import AppKit
 import ServiceManagement
 import Darwin
 
-/// HN Network for Horizon Network staff: the HN Group VPN (a private link to the server) and
+/// HN Network for Horizon Network staff: the Horizon Network VPN (a private link to the server) and
 /// SSH to the server, in a full app window with its terminal mark in the menu bar for quick access.
 @main
 struct HNGroupVPNApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = VPNModel.shared
 
-    init() { Theme.registerFont() }
+    init() {
+        NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        Theme.registerFont()
+    }
 
     var body: some Scene {
         Window("HN Network", id: "main") {
-            MainView().environmentObject(model)
+            MainView().environmentObject(model).preferredColorScheme(.dark)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
@@ -33,6 +36,7 @@ struct HNGroupVPNApp: App {
 /// Receives hnnetwork:// links, which bring the sign-in back from the browser.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.appearance = NSAppearance(named: .darkAqua)
         let args = CommandLine.arguments
         // App Manager invokes this fixed, non-secret setting only while this app is closed.
         // SMAppService must run inside the installed app whose login item is being changed.
@@ -292,13 +296,15 @@ struct SignedInView: View {
         VStack(spacing: 0) {
             if model.preview && !CommandLine.arguments.contains("--test-window-lifecycle") { AccessToolbar() }
                 GeometryReader { viewport in
-                ScrollView {
+                ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         notices
                         ZStack(alignment: .topLeading) {
                             Group {
                                 switch model.section {
                                 case .connection: AccessConnection()
+                                case .workspace: RemoteWorkspaceView()
+                                case .files: NetworkFilesView()
                                 case .ssh: AccessSSH()
                                 case .profile: AccessProfile()
                                 case .settings: AccessSettings()
@@ -359,11 +365,11 @@ struct MenuView: View {
         VStack(spacing: 0) {
             if !gate.allowed {
                 HNStripe().frame(height: 2)
-                ScrollView { DeviceGateView(gate: gate, compact: true) }
+                ScrollView(showsIndicators: false) { DeviceGateView(gate: gate, compact: true) }
             } else {
                 header
                 HNStripe().frame(height: 2)
-                ScrollView(.vertical) {
+                ScrollView(.vertical, showsIndicators: false) {
                     Group {
                         if model.stage == .ready && model.pinRequest != nil {
                             pinForm
@@ -423,7 +429,7 @@ struct MenuView: View {
                     .frame(width: 42, height: 42).background(RoundedRectangle(cornerRadius: 13).fill(Theme.surface2))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(model.busy ? "Updating connection…" : model.connected ? "Connected" : "Not connected").font(Theme.font(18, .bold)).tracking(-0.4)
-                    Text("United Kingdom · HN Group").font(Theme.font(10)).foregroundStyle(Theme.muted)
+                    Text("United Kingdom · Horizon Network").font(Theme.font(10)).foregroundStyle(Theme.muted)
                 }
             }
             if model.stage == .ready && model.isSetUp {
@@ -471,7 +477,7 @@ struct MenuView: View {
                 Image(systemName: "lock.shield").font(.system(size: 21)).foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Confirm connection").font(Theme.font(17, .bold))
-                    Text("United Kingdom · HN Group").font(Theme.font(10)).foregroundStyle(Theme.muted)
+                    Text("United Kingdom · Horizon Network").font(Theme.font(10)).foregroundStyle(Theme.muted)
                 }
             }
             PinConfirmation(compact: true)
@@ -602,7 +608,7 @@ struct PinEntry: View {
             SecureField("", text: $code)
                 .textFieldStyle(.plain).focused($focused)
                 .frame(width: 1, height: 1).opacity(0.01)
-                .accessibilityLabel("Six-digit HN Group PIN")
+                .accessibilityLabel("Six-digit Horizon Network PIN")
                 .onChange(of: code) { typed in
                     let clean = String(typed.filter { $0.isASCII && $0.isNumber }.prefix(6))
                     if clean != typed { code = clean }
@@ -639,7 +645,7 @@ struct PinConfirmation: View {
     private var working: Bool { submitting || model.pinBusy || model.busy }
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
-            Text("Enter your six-digit HN Group PIN.").font(Theme.font(11)).foregroundStyle(Theme.muted)
+            Text("Enter your six-digit Horizon Network PIN.").font(Theme.font(11)).foregroundStyle(Theme.muted)
             PinEntry(code: $code, compact: compact, checking: working, accepted: model.pinAccepted, submit: confirm).disabled(working)
             if let message = model.pinError {
                 Text(message).font(Theme.font(10)).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true)
@@ -692,7 +698,7 @@ struct PinSheet: View {
                         .frame(width: 42, height: 42).background(RoundedRectangle(cornerRadius: 13).fill(Theme.surface2))
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Connect securely").font(Theme.font(19, .bold)).tracking(-0.4)
-                        Text("United Kingdom · HN Group").font(Theme.font(10)).foregroundStyle(Theme.muted)
+                        Text("United Kingdom · Horizon Network").font(Theme.font(10)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
                 }

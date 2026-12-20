@@ -1,0 +1,36 @@
+name: Validate updated Horizon Network for Mac
+on:
+  push:
+    branches: ['codex/mac-network-*']
+    paths: ['network/mac/**', '.github/workflows/hn-network-mac-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-network-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Apple silicon application
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: BUILD_NUMBER=$((BUILD_NUMBER + 4)) bash network/mac/build.sh
+      - name: Verify arm64 package
+        run: |
+          test "$(lipo -archs 'network/mac/build/HN Network.app/Contents/MacOS/HN Network')" = arm64
+          codesign --verify --deep --strict 'network/mac/build/HN Network.app'
+          plutil -lint 'network/mac/build/HN Network.app/Contents/Info.plist'
+      - name: Run native window lifecycle fixture
+        run: |
+          ditto 'network/mac/build/HN Network.app' "$RUNNER_TEMP/HN Network Test.app"
+          swiftc -O -parse-as-library -swift-version 5 -target x86_64-apple-macos13.0 -framework SwiftUI -framework AppKit -framework Security -framework CryptoKit -framework ServiceManagement network/mac/Sources/*.swift -o "$RUNNER_TEMP/HN Network Test.app/Contents/MacOS/HN Network"
+          codesign --force --deep --sign - "$RUNNER_TEMP/HN Network Test.app"
+          "$RUNNER_TEMP/HN Network Test.app/Contents/MacOS/HN Network" --test-window-lifecycle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hn-network-mac-arm64-validation
+          path: network/mac/build/HN-Network-macOS.zip
+          if-no-files-found: error

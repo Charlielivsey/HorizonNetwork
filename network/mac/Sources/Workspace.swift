@@ -94,6 +94,8 @@ struct AccessTopNavigation: View {
     var body: some View {
         HStack(spacing: 5) {
             nav("power", "Connection", .connection)
+            nav("desktopcomputer", "Workspace", .workspace)
+            nav("externaldrive", "Files", .files)
             nav("terminal", "Terminal", .ssh)
             nav("person.crop.circle", "Profile", .profile)
             nav("slider.horizontal.3", "Settings", .settings)
@@ -201,7 +203,7 @@ struct AccessSSH: View {
                     if !model.isSetUp {
                         Button("Set up this Mac first") { model.show(.connection) }.buttonStyle(.plain).foregroundStyle(Theme.accent)
                     } else {
-                        Text(model.connected ? "Opens a separate macOS Terminal window." : "Your HN Group PIN will be requested before the VPN connects.")
+                        Text(model.connected ? "Opens a separate macOS Terminal window." : "Your Horizon Network PIN will be requested before the VPN connects.")
                             .font(Theme.font(10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     }
                 }.frame(width: 272).padding(.top, 4)

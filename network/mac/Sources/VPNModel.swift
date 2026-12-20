@@ -8,7 +8,7 @@ import Security
 @MainActor
 final class VPNModel: ObservableObject {
     enum Stage { case signIn, waiting, ready }
-    enum Section: Hashable { case connection, ssh, profile, settings }
+    enum Section: Hashable { case connection, workspace, files, ssh, profile, settings }
     /// The VPS's address inside the VPN (used for SSH). All traffic goes through the tunnel (full tunnel).
     static let serverAddress = "10.88.0.1"
     struct SSHServer: Identifiable { let id: String; let name: String; let host: String }
@@ -20,7 +20,7 @@ final class VPNModel: ObservableObject {
     var sshServerAddress: String { sshServer.host }
     /// Bumped when this Mac's WireGuard configuration must be fetched and installed again
     /// (2: split tunnel; 3: full tunnel again, all traffic goes through the VPN).
-    static let configVersion = "3"
+    static let configVersion = "4"
     enum UpdateState: Equatable { case idle, checking, upToDate, downloading, installing, failed(String) }
 
     /// One model for the app, so links back from the browser reach it.
@@ -53,7 +53,7 @@ final class VPNModel: ObservableObject {
     @Published var sshBusy = false
     /// When the VPN last came on (for the connection timer).
     @Published var connectedSince: Date?
-    /// Connecting always asks for the person's six-digit HN Group PIN first (checked by the server).
+    /// Connecting always asks for the person's six-digit Horizon Network PIN first (checked by the server).
     /// `ssh` holds a typed SSH password to use once connected, when the connection was asked for by SSH.
     struct PinRequest: Equatable { let id = UUID(); var ssh: String?; var sshServerID: String? = nil }
     @Published var pinRequest: PinRequest?
