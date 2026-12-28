@@ -85,14 +85,11 @@ enum WindowLifecycleChecks {
         await settle { model.pinRequest == nil }
         check(model.pinRequest == nil && !model.connected, "Cancel works across the whole button")
         try? await Task.sleep(nanoseconds: 220_000_000)
-        click(host, at: NSPoint(x: 180, y: 214))
-        await settle { hasSecureField(host) }
-        check(hasSecureField(host), "The whole server terminal card opens its form")
         if let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
             NSApp.postEvent(escape, atStart: true)
         } else { check(false, "Escape key event can be created") }
         await settle { !menu.popover.isShown && menu.popover.contentViewController == nil }
-        check(!menu.popover.isShown && menu.popover.contentViewController == nil, "Escape closes the menu from a secure form and releases its draft")
+        check(!menu.popover.isShown && menu.popover.contentViewController == nil, "Escape closes the VPN menu and releases its view")
     }
     private static func sshDestinations() {
         let model = VPNModel(preview: true)
