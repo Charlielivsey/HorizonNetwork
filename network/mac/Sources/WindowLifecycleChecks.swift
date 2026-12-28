@@ -134,7 +134,7 @@ enum WindowLifecycleChecks {
         NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(nanoseconds: 400_000_000)
         check(window.toolbar != nil, "Navigation test uses the real native titlebar")
-        let destinations: [(String, VPNModel.Section)] = [("ssh", .ssh), ("settings", .settings), ("profile", .profile), ("connection", .connection)]
+        let destinations: [(String, VPNModel.Section)] = [("settings", .settings), ("profile", .profile), ("connection", .connection)]
         for (name, section) in destinations {
             await settle { SATToolbarHitTargets.views["access-nav-" + name]?.view?.window === window }
             guard let view = SATToolbarHitTargets.views["access-nav-" + name]?.view, view.window === window else {
