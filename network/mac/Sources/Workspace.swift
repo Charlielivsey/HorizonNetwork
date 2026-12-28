@@ -94,9 +94,6 @@ struct AccessTopNavigation: View {
     var body: some View {
         HStack(spacing: 5) {
             nav("power", "Connection", .connection)
-            nav("desktopcomputer", "Workspace", .workspace)
-            nav("externaldrive", "Files", .files)
-            nav("terminal", "Terminal", .ssh)
             nav("person.crop.circle", "Profile", .profile)
             nav("slider.horizontal.3", "Settings", .settings)
         }

@@ -303,8 +303,6 @@ struct SignedInView: View {
                             Group {
                                 switch model.section {
                                 case .connection: AccessConnection()
-                                case .workspace: RemoteWorkspaceView()
-                                case .files: NetworkFilesView()
                                 case .ssh: AccessSSH()
                                 case .profile: AccessProfile()
                                 case .settings: AccessSettings()
@@ -442,20 +440,6 @@ struct MenuView: View {
                     }
                 }.buttonStyle(AccessActionStyle(wide: true))
                     .disabled(model.busy || model.pinBusy || model.sshBusy || model.pinRequest != nil)
-                Button { model.error = nil; sshPassword = ""; sshPrompt = true } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "terminal").font(.system(size: 18)).foregroundStyle(Theme.accent)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Server terminal").font(Theme.font(11, .semibold)).foregroundStyle(Theme.text)
-                            Text(VPNModel.serverAddress).font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.muted)
-                        }
-                        Spacer()
-                        Text(model.connected && model.serverReachable == true ? "Ready" : "SSH").font(Theme.font(9, .medium)).foregroundStyle(Theme.muted)
-                        Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(Theme.muted)
-                    }.padding(11).background(RoundedRectangle(cornerRadius: 12).fill(Theme.surface))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
-                        .contentShape(RoundedRectangle(cornerRadius: 12))
-                }.buttonStyle(.plain).disabled(model.busy || model.sshBusy)
             } else {
                 Text(model.stage == .ready ? "Finish setting up this Mac in the app." : "Sign in to use your HN connection.")
                     .font(Theme.font(11)).foregroundStyle(Theme.muted)

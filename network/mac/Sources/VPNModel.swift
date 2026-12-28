@@ -8,7 +8,7 @@ import Security
 @MainActor
 final class VPNModel: ObservableObject {
     enum Stage { case signIn, waiting, ready }
-    enum Section: Hashable { case connection, workspace, files, ssh, profile, settings }
+    enum Section: Hashable { case connection, ssh, profile, settings }
     /// The VPS's address inside the VPN (used for SSH). All traffic goes through the tunnel (full tunnel).
     static let serverAddress = "10.88.0.1"
     struct SSHServer: Identifiable { let id: String; let name: String; let host: String }
@@ -227,20 +227,20 @@ final class VPNModel: ObservableObject {
         else if serverReachable != nil { serverReachable = nil }
     }
 
-    /// Coalesce timer/manual/SSH probes and discard answers from a connection that has since ended.
+    /// Coalesce gateway probes and discard answers from a connection that has since ended.
     func checkServer() async {
         let since = connectedSince
-        let host = sshServerAddress
+        let host = Self.serverAddress
         if let task = serverTask, serverTaskHost == host {
             let result = await task.value
-            if connected && connectedSince == since && sshServerAddress == host && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
+            if connected && connectedSince == since && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
             return
         }
-        let task = Task { await Shell.run("/usr/bin/nc", ["-z", "-G", "3", "-w", "3", host, "22"]) }
+        let task = Task { await Shell.run("/sbin/ping", ["-c", "1", "-W", "2500", host]) }
         serverTask = task; serverTaskHost = host
         let result = await task.value
         if serverTaskHost == host { serverTask = nil; serverTaskHost = nil }
-        if connected && connectedSince == since && sshServerAddress == host && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
+        if connected && connectedSince == since && serverReachable != (result.status == 0) { serverReachable = result.status == 0 }
     }
 
     /// Fetches this Mac's current VPN configuration and installs it (one password prompt), for
